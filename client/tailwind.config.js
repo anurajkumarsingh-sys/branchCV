@@ -37,7 +37,7 @@ export default {
         },
       },
       fontFamily: {
-        display: ['Newsreader', 'Georgia', 'ui-serif', 'serif'],
+        display: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif'],
         sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
         mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },

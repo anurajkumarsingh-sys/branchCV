@@ -290,7 +290,7 @@ export default function Dashboard() {
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 sm:gap-5 pb-6 sm:pb-7 border-b border-zinc-200/80 dark:border-white/[0.08]">
             <div>
               <div className="flex items-center gap-2.5 sm:gap-3">
-                <h1 className="font-display text-[1.75rem] sm:text-3xl font-normal tracking-[-0.02em] text-zinc-950 dark:text-white">
+                <h1 className="font-display text-[1.65rem] sm:text-3xl font-bold tracking-[-0.035em] text-zinc-950 dark:text-white">
                   Resume Repositories
                 </h1>
                 <span className="inline-flex items-center rounded-full border border-zinc-200 dark:border-white/[0.12] bg-zinc-50 dark:bg-white/[0.04] px-2.5 py-0.5 text-xs font-mono text-zinc-600 dark:text-zinc-400">

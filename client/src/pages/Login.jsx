@@ -197,7 +197,7 @@ export default function Login() {
 
             <div className="p-4 sm:p-6 space-y-3.5">
               <div className="space-y-1">
-                <h1 className="font-display text-[1.6rem] sm:text-[1.75rem] font-normal tracking-[-0.02em] leading-[1.12] text-zinc-950 dark:text-white">
+                <h1 className="font-display text-[1.55rem] sm:text-[1.7rem] font-bold tracking-[-0.035em] leading-[1.12] text-zinc-950 dark:text-white">
                   {mode === 'login' ? 'Log in to BranchCV' : 'Create an account'}
                 </h1>
                 <p className="text-xs sm:text-[13px] text-zinc-600 dark:text-zinc-400">
@@ -252,7 +252,7 @@ export default function Login() {
                       autoComplete="name"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      placeholder="Rohan Sharma"
+                      placeholder="Enter your full name"
                       className="w-full rounded-lg border border-zinc-200 dark:border-white/[0.12] bg-white dark:bg-[#060608] px-3.5 py-2 text-base sm:text-sm text-zinc-950 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 dark:focus:border-white/40 focus:ring-2 focus:ring-zinc-900/10 dark:focus:ring-white/10 transition-colors"
                     />
                   </div>
@@ -269,7 +269,7 @@ export default function Login() {
                     autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="rohan@college.edu"
+                    placeholder="Enter your email"
                     className="w-full rounded-lg border border-zinc-200 dark:border-white/[0.12] bg-white dark:bg-[#060608] px-3.5 py-2 text-base sm:text-sm text-zinc-950 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 dark:focus:border-white/40 focus:ring-2 focus:ring-zinc-900/10 dark:focus:ring-white/10 transition-colors"
                   />
                 </div>

@@ -53,7 +53,7 @@ const PREVIEW_BRANCHES = {
     comment: {
       line: 14,
       anchor: '- Improved API performance using database indexing',
-      author: 'Aman Verma (SDE-2, Senior)',
+      author: 'Anuraj Singh (SDE-2, Senior)',
       time: '2h ago',
       body: 'Quantify API latency drop instead of saying "improved performance". Reviewers scan for concrete numbers.',
     },
@@ -189,7 +189,7 @@ export default function Landing() {
       />
 
       <header className="sticky top-0 z-20 border-b border-zinc-200/80 dark:border-white/[0.08] bg-white/80 dark:bg-black/75 backdrop-blur-md">
-        <div className="max-w-6xl mx-auto px-3.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
+        <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
           <Link to="/" className="inline-flex items-center gap-2 font-semibold text-sm tracking-tight shrink-0">
             <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-950 text-white dark:bg-white dark:text-black">
               <GitBranch className="h-3.5 w-3.5" />
@@ -246,30 +246,36 @@ export default function Landing() {
       </header>
 
       <main className="relative z-10 flex-1 flex flex-col">
-        <section className="max-w-6xl w-full mx-auto px-4 sm:px-6 pt-9 pb-12 sm:pt-12 sm:pb-16 lg:pt-20 lg:pb-20 grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 lg:gap-12 items-center">
-          <div className="lg:col-span-5 space-y-5 sm:space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-zinc-200 dark:border-white/[0.12] bg-zinc-50 dark:bg-white/[0.03] px-3 py-1 text-[11px] font-mono text-zinc-600 dark:text-zinc-300">
+        <section className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-9 pb-12 sm:pt-12 sm:pb-16 lg:py-16 lg:min-h-[calc(100svh-4rem)] grid grid-cols-1 lg:grid-cols-[1.02fr_1.15fr] gap-8 sm:gap-10 lg:gap-12 items-center">
+          <div className="space-y-6 sm:space-y-7 min-w-0">
+            <div className="inline-flex items-center gap-2 rounded-full border border-zinc-200 dark:border-white/[0.12] bg-zinc-50 dark:bg-white/[0.03] px-3.5 py-1.5 text-xs font-mono text-zinc-600 dark:text-zinc-300">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
               git-style resume workspace
             </div>
 
-            <h1 className="font-display text-[2rem] sm:text-[2.7rem] lg:text-[3.05rem] font-normal tracking-[-0.025em] leading-[1.1] text-zinc-950 dark:text-white break-words">
-              Stop naming files Resume_Final_v3.pdf. Version control your resume like code.
+            <h1 className="font-display text-[2.15rem] sm:text-[3.1rem] lg:text-[3.15rem] xl:text-[3.3rem] 2xl:text-[3.65rem] font-bold tracking-[-0.04em] leading-[1.02] text-zinc-950 dark:text-white">
+              <span className="block sm:whitespace-nowrap">Branch your resume.</span>
+              <span className="block sm:whitespace-nowrap text-zinc-500 dark:bg-gradient-to-b dark:from-white dark:via-zinc-200 dark:to-zinc-500 dark:bg-clip-text dark:text-transparent">
+                Ship like code.
+              </span>
             </h1>
 
-            <p className="text-[15px] text-zinc-600 dark:text-zinc-400 leading-relaxed max-w-md">
+            <p className="text-[15px] sm:text-[16px] lg:text-[16.5px] text-zinc-600 dark:text-zinc-400 leading-relaxed max-w-lg">
+              <span className="text-zinc-900 dark:text-zinc-200 font-medium">
+                Stop naming files Resume_Final_v3.pdf.
+              </span>{' '}
               Maintain one clean{' '}
-              <code className="font-mono text-xs px-1.5 py-0.5 rounded border border-zinc-200 dark:border-white/[0.12] bg-zinc-50 dark:bg-white/[0.04] text-zinc-800 dark:text-zinc-200">
+              <code className="font-mono text-[13px] px-1.5 py-0.5 rounded border border-zinc-200 dark:border-white/[0.12] bg-zinc-50 dark:bg-white/[0.04] text-zinc-800 dark:text-zinc-200">
                 main
               </code>{' '}
               resume, branch for every target role, inspect exact diffs, and send seniors expiring links for line-by-line feedback.
             </p>
 
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div className="flex flex-wrap items-center gap-3.5 pt-1">
               <Link
                 to={isAuthenticated ? '/dashboard' : '/login'}
                 state={isAuthenticated ? undefined : { mode: 'register' }}
-                className="inline-flex items-center gap-2 rounded-full bg-zinc-950 text-white dark:bg-white dark:text-black px-5 py-2.5 text-sm font-medium hover:opacity-90 transition-opacity"
+                className="inline-flex items-center gap-2 rounded-full bg-zinc-950 text-white dark:bg-white dark:text-black px-6 py-3 text-[15px] font-medium hover:opacity-90 transition-opacity"
               >
                 {isAuthenticated ? 'Open dashboard' : 'Create resume repo'}
                 <ArrowRight className="h-4 w-4" />
@@ -277,30 +283,30 @@ export default function Landing() {
               {!isAuthenticated && (
                 <Link
                   to="/login"
-                  className="inline-flex items-center rounded-full border border-zinc-200 dark:border-white/[0.14] bg-white dark:bg-white/[0.03] px-5 py-2.5 text-sm font-medium text-zinc-900 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-white/[0.07] transition-colors"
+                  className="inline-flex items-center rounded-full border border-zinc-200 dark:border-white/[0.14] bg-white dark:bg-white/[0.03] px-6 py-3 text-[15px] font-medium text-zinc-900 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-white/[0.07] transition-colors"
                 >
                   Log in
                 </Link>
               )}
             </div>
 
-            <div className="pt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] sm:text-[11.5px] text-zinc-500">
+            <div className="pt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-500">
               <span className="whitespace-nowrap">Snapshot + delta storage</span>
               <span className="whitespace-nowrap">· 3-way sync from main</span>
               <span className="whitespace-nowrap">· ATS PDF export</span>
             </div>
           </div>
 
-          <div className="lg:col-span-7">
+          <div className="min-w-0">
             <div className="relative rounded-2xl border border-zinc-200 dark:border-white/[0.12] bg-white dark:bg-[#0A0A0D] overflow-hidden shadow-[0_24px_80px_-20px_rgba(0,0,0,0.12)] dark:shadow-[0_32px_90px_-20px_rgba(0,0,0,0.9)]">
               <div
                 aria-hidden="true"
                 className="pointer-events-none h-px w-full light-specular-top dark:specular-top"
               />
 
-              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 sm:px-4 border-b border-zinc-200 dark:border-white/[0.08] bg-zinc-50/80 dark:bg-[#0D0D11]">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3.5 sm:px-5 border-b border-zinc-200 dark:border-white/[0.08] bg-zinc-50/80 dark:bg-[#0D0D11]">
                 <div className="flex items-center gap-0.5 sm:gap-1 min-w-0">
-                  <span className="hidden sm:inline pr-2 font-mono text-xs text-zinc-400 dark:text-zinc-500 select-none">
+                  <span className="hidden sm:inline pr-2 font-mono text-[13px] text-zinc-400 dark:text-zinc-500 select-none">
                     main →
                   </span>
                   {Object.keys(PREVIEW_BRANCHES).map((branchKey) => {
@@ -310,7 +316,7 @@ export default function Landing() {
                         key={branchKey}
                         type="button"
                         onClick={() => setSelectedBranch(branchKey)}
-                        className={`relative px-2 sm:px-2.5 py-2.5 sm:py-3 font-mono text-[11px] sm:text-xs transition-colors whitespace-nowrap ${
+                        className={`relative px-2 sm:px-3 py-3 sm:py-3.5 font-mono text-[11px] sm:text-[13px] transition-colors whitespace-nowrap ${
                           activeTab
                             ? 'text-zinc-950 dark:text-white font-medium'
                             : 'text-zinc-500 dark:text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
@@ -325,27 +331,27 @@ export default function Landing() {
                   })}
                 </div>
 
-                <div className="flex items-center gap-2 text-[11px] sm:text-xs font-mono py-1.5 sm:py-2 shrink-0">
+                <div className="flex items-center gap-2 text-[11px] sm:text-[13px] font-mono py-1.5 sm:py-2 shrink-0">
                   <span className="text-zinc-400 dark:text-zinc-500">{active.commitHash}</span>
                   <span className="text-emerald-700 dark:text-emerald-400">+{active.stats.add}</span>
                   <span className="text-rose-700 dark:text-rose-400">-{active.stats.del}</span>
                 </div>
               </div>
 
-              <div className="px-4 py-2 border-b border-zinc-100 dark:border-white/[0.06] bg-white dark:bg-[#09090B] text-[11px] font-mono text-zinc-500 flex items-center justify-between gap-2">
+              <div className="px-4 sm:px-5 py-2.5 border-b border-zinc-100 dark:border-white/[0.06] bg-white dark:bg-[#09090B] text-xs font-mono text-zinc-500 flex items-center justify-between gap-2">
                 <span>commit: {active.commitMsg}</span>
                 <span className="hidden sm:inline text-zinc-400 dark:text-zinc-600">interactive preview</span>
               </div>
 
               <div className="divide-y divide-zinc-100 dark:divide-white/[0.06] bg-white dark:bg-[#060608]">
                 {active.rows.map((row) => (
-                  <div key={row.oldNum} className="grid grid-cols-1 sm:grid-cols-2 font-mono text-xs leading-5">
-                    <div className="diff-del-row flex gap-2 px-3.5 py-2.5 sm:border-r border-zinc-100 dark:border-white/[0.06] text-rose-950 dark:text-rose-200">
+                  <div key={row.oldNum} className="grid grid-cols-1 sm:grid-cols-2 font-mono text-xs sm:text-[13px] leading-6">
+                    <div className="diff-del-row flex gap-2.5 px-4 py-3.5 sm:border-r border-zinc-100 dark:border-white/[0.06] text-rose-950 dark:text-rose-200">
                       <span className="w-5 shrink-0 text-right select-none opacity-45">{row.oldNum}</span>
                       <span className="select-none opacity-65">-</span>
                       <span className="break-words">{renderTokens(row.oldTokens, 'old')}</span>
                     </div>
-                    <div className="diff-add-row flex gap-2 px-3.5 py-2.5 text-emerald-950 dark:text-emerald-200">
+                    <div className="diff-add-row flex gap-2.5 px-4 py-3.5 text-emerald-950 dark:text-emerald-200">
                       <span className="w-5 shrink-0 text-right select-none opacity-45">{row.newNum}</span>
                       <span className="select-none opacity-65">+</span>
                       <span className="break-words">{renderTokens(row.newTokens, 'new')}</span>
@@ -354,27 +360,27 @@ export default function Landing() {
                 ))}
               </div>
 
-              <div className="p-4 bg-zinc-50/70 dark:bg-[#0A0A0D] border-t border-zinc-200 dark:border-white/[0.08]">
+              <div className="p-4 sm:p-5 bg-zinc-50/70 dark:bg-[#0A0A0D] border-t border-zinc-200 dark:border-white/[0.08]">
                 <div
-                  className={`rounded-xl border p-3.5 transition-colors ${
+                  className={`rounded-xl border p-4 transition-colors ${
                     isResolved
                       ? 'border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/60 dark:bg-emerald-500/[0.06]'
                       : 'border-zinc-200 dark:border-white/[0.1] bg-white dark:bg-[#111114]'
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-xs">
-                      <span className="inline-flex items-center rounded-md border border-zinc-200 dark:border-white/[0.14] bg-zinc-100 dark:bg-white/[0.06] px-1.5 py-0.5 font-mono text-[11px] font-medium text-zinc-800 dark:text-zinc-200">
+                    <div className="flex items-center gap-2 text-[13px]">
+                      <span className="inline-flex items-center rounded-md border border-zinc-200 dark:border-white/[0.14] bg-zinc-100 dark:bg-white/[0.06] px-2 py-0.5 font-mono text-xs font-medium text-zinc-800 dark:text-zinc-200">
                         L{active.comment.line}
                       </span>
                       <span className="font-medium text-zinc-900 dark:text-zinc-100">{active.comment.author}</span>
-                      <span className="text-zinc-400 dark:text-zinc-500">{active.comment.time}</span>
+                      <span className="text-zinc-400 dark:text-zinc-500 text-xs">{active.comment.time}</span>
                     </div>
 
                     <button
                       type="button"
                       onClick={toggleResolve}
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
                         isResolved
                           ? 'border-emerald-300 dark:border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100/60 dark:hover:bg-emerald-500/10'
                           : 'border-zinc-300 dark:border-white/25 bg-white dark:bg-white/10 text-zinc-950 dark:text-white hover:bg-zinc-50 dark:hover:bg-white/15'
@@ -382,24 +388,24 @@ export default function Landing() {
                     >
                       {isResolved ? (
                         <>
-                          <RotateCcw className="h-3 w-3" />
+                          <RotateCcw className="h-3.5 w-3.5" />
                           Resolved · Reopen
                         </>
                       ) : (
                         <>
-                          <Check className="h-3 w-3" />
+                          <Check className="h-3.5 w-3.5" />
                           Resolve
                         </>
                       )}
                     </button>
                   </div>
 
-                  <p className="mt-2.5 font-mono text-[11px] text-zinc-500 dark:text-zinc-400 bg-zinc-50 dark:bg-black/60 border border-zinc-200/80 dark:border-white/[0.07] rounded-md px-2.5 py-1.5 truncate">
+                  <p className="mt-3 font-mono text-xs text-zinc-500 dark:text-zinc-400 bg-zinc-50 dark:bg-black/60 border border-zinc-200/80 dark:border-white/[0.07] rounded-md px-3 py-2 truncate">
                     {active.comment.anchor}
                   </p>
 
                   <p
-                    className={`mt-2.5 text-xs leading-relaxed ${
+                    className={`mt-3 text-[13px] leading-relaxed ${
                       isResolved
                         ? 'text-zinc-400 dark:text-zinc-500 line-through'
                         : 'text-zinc-700 dark:text-zinc-300'
@@ -417,7 +423,7 @@ export default function Landing() {
           id="features"
           className="border-t border-zinc-200/80 dark:border-white/[0.08] bg-zinc-50/50 dark:bg-[#050507]"
         >
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {FEATURES.map(({ icon: Icon, title, description }) => (
               <div
                 key={title}
@@ -436,11 +442,11 @@ export default function Landing() {
         </section>
 
         <section id="workflow" className="border-t border-zinc-200/80 dark:border-white/[0.08]">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-1 md:grid-cols-3 gap-8">
             {WORKFLOW.map((item) => (
               <div key={item.step} className="space-y-2">
                 <span className="font-mono text-xs text-zinc-400 dark:text-zinc-500">{item.step}</span>
-                <h3 className="font-display text-xl text-zinc-950 dark:text-white tracking-tight">
+                <h3 className="font-display text-lg font-semibold text-zinc-950 dark:text-white tracking-[-0.025em]">
                   {item.title}
                 </h3>
                 <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
@@ -453,7 +459,7 @@ export default function Landing() {
       </main>
 
       <footer className="relative z-10 border-t border-zinc-200/80 dark:border-white/[0.08] bg-white dark:bg-black">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 flex items-center justify-between gap-2 text-xs text-zinc-500">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex items-center justify-between gap-2 text-xs text-zinc-500">
           <span className="inline-flex items-center gap-2 font-medium text-zinc-900 dark:text-zinc-200">
             <GitBranch className="h-3.5 w-3.5" />
             BranchCV
