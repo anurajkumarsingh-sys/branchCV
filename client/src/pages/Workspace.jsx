@@ -485,15 +485,25 @@ export default function Workspace() {
     if (!file || !activeBranch || isTimeTraveling) return;
     setImportingPdf(true);
     try {
-      const { markdown, pageCount } = await extractMarkdownFromPdfFile(file);
+      const { markdown, pageCount, suggestedTemplate } = await extractMarkdownFromPdfFile(file);
       runWithDirtyGuard(() => {
+        if (suggestedTemplate) {
+          try {
+            localStorage.setItem('branchcv-resume-template', suggestedTemplate);
+            window.dispatchEvent(new Event('branchcv-template-change'));
+          } catch {
+            // Ignore storage failures.
+          }
+        }
         setDraft(markdown);
         setCommitMessage(`Import ${file.name}`.slice(0, 120));
         setRightTab('preview');
         setMobileView('editor');
         showToast(
           'success',
-          `Imported ${file.name} (${pageCount} ${pageCount === 1 ? 'page' : 'pages'}). Review and Save Commit.`
+          `Imported ${file.name} (${pageCount} ${pageCount === 1 ? 'page' : 'pages'}${
+            suggestedTemplate === 'latex' ? ', LaTeX style' : ''
+          }). Review and Save Commit.`
         );
       });
     } catch (err) {

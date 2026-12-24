@@ -132,14 +132,26 @@ export default function Dashboard() {
     setImportNotice('');
     setImportingPdf(true);
     try {
-      const { markdown, pageCount } = await extractMarkdownFromPdfFile(file);
+      const { markdown, pageCount, suggestedTemplate } = await extractMarkdownFromPdfFile(file);
       setInitialContent(markdown);
       setShowTemplate(true);
+      if (suggestedTemplate) {
+        try {
+          localStorage.setItem('branchcv-resume-template', suggestedTemplate);
+          window.dispatchEvent(new Event('branchcv-template-change'));
+        } catch {
+          // Ignore storage failures.
+        }
+      }
       if (!title.trim()) {
         const base = file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
         if (base.length >= 2) setTitle(base.slice(0, 120));
       }
-      setImportNotice(`Imported ${file.name} (${pageCount} ${pageCount === 1 ? 'page' : 'pages'}). Review Markdown below before creating.`);
+      setImportNotice(
+        `Imported ${file.name} (${pageCount} ${pageCount === 1 ? 'page' : 'pages'}${
+          suggestedTemplate === 'latex' ? ', LaTeX style' : ''
+        }). Review Markdown below before creating.`
+      );
     } catch (err) {
       setCreateError(err.message || 'Could not parse this PDF file.');
     } finally {

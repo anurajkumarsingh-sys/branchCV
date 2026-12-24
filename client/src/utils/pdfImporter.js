@@ -1,10 +1,25 @@
 const BULLET_LEVEL_0 = /^[•●■‣⁃]\s*/;
 const BULLET_LEVEL_1 = /^[◦○▪▫]\s*/;
-const ICON_FONT_HINT = /fontawesome|fa-|marvosym|symbol|dingbat|glyph|icon|wingdings|webdings/i;
+const ICON_FONT_HINT = /fontawesome|fa-|marvosym|dingbat|glyph|icon|wingdings|webdings/i;
+const MATH_SYM_FONT_HINT = /cmsy|lmmathsymbols|sfrm/i;
+const MONO_FONT_HINT = /cmtt|lmtt|lmmono|mono|courier|consolas|firacode|sourcecode|jetbrains|inconsolata|menlo/i;
+const BOLD_ITALIC_FONT_HINT = /cmbxti|cmbi|bold.?italic|bold.?oblique|bdit|lmroman\d*-bolditalic/i;
+const BOLD_FONT_HINT = /cmbx|cmb\d|bold|demi|semi|heavy|lmroman\d*-bold/i;
+const ITALIC_FONT_HINT = /cmti|cmsl|cmmi|italic|oblique|slant|lmroman\d*-italic|lmri|lmti/i;
+const SMALL_CAPS_FONT_HINT = /cmcsc|lmcsc|smallcaps|csc\d/i;
 const PRIVATE_USE_RE = /[\uE000-\uF8FF]/;
 const KNOWN_SECTION_RE = /^(summary|professional summary|profile|objective|career objective|education|experience|work experience|internships|projects|academic projects|personal projects|key projects|technical skills|skills|core skills|achievements|honors|awards|honors & awards|certifications|certificates|licenses & certifications|publications|extracurricular|extracurricular activities|positions of responsibility|leadership|coding profiles|profiles|coursework|relevant coursework)$/i;
-const SAFE_URL_RE = /^(https?:|mailto:)/i;
+const SAFE_URL_RE = /^(https?:|mailto:|tel:)/i;
 const SKILL_LABEL_RE = /^[A-Z][A-Za-z0-9 &/+]{1,28}:\s*/;
+
+function stripMarkdownFormatting(text) {
+  return (text || '')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/\*\*\*(.*?)\*\*\*/g, '$1')
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/\*(.*?)\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1');
+}
 
 function isLikelyIconChar(ch) {
   if (!ch || /\s/.test(ch)) return true;
@@ -15,20 +30,22 @@ function isLikelyIconChar(ch) {
   return false;
 }
 
-function detectIconFonts(pages) {
+function classifyFonts(pages) {
   const stats = new Map();
   for (const page of pages) {
     const styles = page.styles || {};
+    const fontNames = page.fontNames || {};
     for (const item of page.textItems || []) {
       const trimmed = (item.str || '').trim();
       if (!trimmed) continue;
       const key = item.fontName || '';
       if (!stats.has(key)) {
+        const realName = fontNames[key] || '';
         const family = styles[key]?.fontFamily || '';
         stats.set(key, {
+          realName,
           family,
           totalItems: 0,
-          singleCharItems: 0,
           maxLen: 0,
           weirdCharItems: 0,
         });
@@ -36,32 +53,59 @@ function detectIconFonts(pages) {
       const entry = stats.get(key);
       entry.totalItems += 1;
       entry.maxLen = Math.max(entry.maxLen, trimmed.length);
-      if (trimmed.length === 1) entry.singleCharItems += 1;
       if ([...trimmed].every(isLikelyIconChar)) entry.weirdCharItems += 1;
     }
   }
 
-  const iconFonts = new Set();
-  for (const [fontName, s] of stats.entries()) {
-    if (ICON_FONT_HINT.test(fontName) || ICON_FONT_HINT.test(s.family)) {
-      iconFonts.add(fontName);
-      continue;
-    }
-    if (s.totalItems >= 2 && s.maxLen === 1 && s.weirdCharItems >= 1) {
-      iconFonts.add(fontName);
-    }
+  const fontMeta = new Map();
+  let hasSmallCaps = false;
+
+  for (const [key, s] of stats.entries()) {
+    const descriptor = `${s.realName} ${key}`;
+    const isMathSym = MATH_SYM_FONT_HINT.test(descriptor);
+    const isIcon =
+      !isMathSym &&
+      (ICON_FONT_HINT.test(descriptor) ||
+        ICON_FONT_HINT.test(s.family) ||
+        (s.totalItems >= 2 && s.maxLen === 1 && s.weirdCharItems >= 1));
+    const isSmallCaps = !isIcon && SMALL_CAPS_FONT_HINT.test(descriptor);
+    if (isSmallCaps) hasSmallCaps = true;
+
+    const isMono = !isIcon && !isMathSym && MONO_FONT_HINT.test(descriptor);
+    const isBoldItalic = !isIcon && !isMono && BOLD_ITALIC_FONT_HINT.test(descriptor);
+    const isBold = !isIcon && !isMono && !isBoldItalic && BOLD_FONT_HINT.test(descriptor);
+    const isItalic = !isIcon && !isMono && !isBoldItalic && ITALIC_FONT_HINT.test(descriptor);
+
+    fontMeta.set(key, {
+      isIcon,
+      isSmallCaps,
+      isMono,
+      isBold: isBold || isBoldItalic,
+      isItalic: isItalic || isBoldItalic,
+    });
   }
-  return iconFonts;
+
+  return { fontMeta, hasSmallCaps };
 }
 
-function normalizeTextItems(page, iconFonts) {
+function normalizeTextItems(page, fontMeta) {
   const result = [];
   for (const raw of page.textItems || []) {
     const str = raw.str || '';
     const trimmed = str.trim();
     if (!trimmed) continue;
-    if (iconFonts.has(raw.fontName)) continue;
-    if ([...trimmed].every((ch) => PRIVATE_USE_RE.test(ch) || (ch.charCodeAt(0) >= 0x80 && ch.charCodeAt(0) <= 0x9f))) {
+    const meta = fontMeta.get(raw.fontName) || {
+      isIcon: false,
+      isBold: false,
+      isItalic: false,
+      isMono: false,
+    };
+    if (meta.isIcon) continue;
+    if (
+      [...trimmed].every(
+        (ch) => PRIVATE_USE_RE.test(ch) || (ch.charCodeAt(0) >= 0x80 && ch.charCodeAt(0) <= 0x9f)
+      )
+    ) {
       continue;
     }
     const transform = raw.transform || [1, 0, 0, 1, 0, 0];
@@ -69,7 +113,18 @@ function normalizeTextItems(page, iconFonts) {
     const y = transform[5];
     const height = Math.abs(raw.height || transform[3] || transform[0] || 10);
     const width = Math.abs(raw.width || 0);
-    result.push({ str, trimmed, x, y, width, height });
+    const isPunctOnly = /^[|—–•●■‣⁃◦○▪▫,.;:()[\]{}\s-]+$/.test(trimmed);
+    result.push({
+      str,
+      trimmed,
+      x,
+      y,
+      width,
+      height,
+      isBold: isPunctOnly ? false : meta.isBold,
+      isItalic: isPunctOnly ? false : meta.isItalic,
+      isMono: isPunctOnly ? false : meta.isMono,
+    });
   }
   return result;
 }
@@ -132,49 +187,80 @@ function groupItemsIntoLines(items, yTolerance) {
   return lines;
 }
 
-function formatRunText(run) {
-  const raw = run.parts.join('').replace(/\s+/g, ' ');
-  const trimmed = raw.trim();
-  if (!trimmed) return '';
-  if (!run.url) return trimmed;
-  if (/^[|—–-]+$/.test(trimmed)) return trimmed;
-  const leadingSpace = raw.startsWith(' ') ? ' ' : '';
-  const trailingSpace = raw.endsWith(' ') ? ' ' : '';
-  return `${leadingSpace}[${trimmed}](${run.url})${trailingSpace}`;
+function styleKey(url, isBold, isItalic, isMono) {
+  return `${url || ''}|${isBold ? 1 : 0}${isItalic ? 1 : 0}${isMono ? 1 : 0}`;
 }
 
-function joinSegmentWithLinks(segItems, linkAnnos) {
+function wrapStyledText(text, isBold, isItalic, isMono, isLink, allowStyles) {
+  if (!allowStyles || !text) return text;
+  if (/^[|—–•●■‣⁃◦○▪▫,.;:()[\]{}\s-]+$/.test(text)) return text;
+
+  const trimmed = text.trim();
+  if (!trimmed) return text;
+  const lead = text.match(/^\s*/)[0];
+  const trail = text.match(/\s*$/)[0];
+
+  if (isMono && !isLink) return `${lead}\`${trimmed}\`${trail}`;
+  if (isBold && isItalic) return `${lead}***${trimmed}***${trail}`;
+  if (isBold) return `${lead}**${trimmed}**${trail}`;
+  if (isItalic) return `${lead}*${trimmed}*${trail}`;
+  return text;
+}
+
+function joinSegmentWithLinks(segItems, linkAnnos, allowStyles = true) {
   if (!segItems.length) return '';
   const runs = [];
 
   for (let i = 0; i < segItems.length; i++) {
     const item = segItems[i];
     const url = findLinkUrl(item, linkAnnos);
+    const isBulletGlyph = /^[•●■‣⁃◦○▪▫]$/.test(item.trimmed);
+    const b = allowStyles && !isBulletGlyph && item.isBold;
+    const it = allowStyles && !isBulletGlyph && item.isItalic;
+    const m = allowStyles && !isBulletGlyph && !url && item.isMono;
+
     const prev = i > 0 ? segItems[i - 1] : null;
     const gap = prev ? item.x - (prev.x + prev.width) : 0;
     const needsSpace = prev && gap > Math.max(1.2, item.height * 0.14);
 
-    if (prev && needsSpace && runs.length > 0 && runs[runs.length - 1].url === url) {
-      runs[runs.length - 1].parts.push(' ', item.trimmed);
-    } else if (runs.length > 0 && runs[runs.length - 1].url === url && !needsSpace) {
-      runs[runs.length - 1].parts.push(item.trimmed);
+    // Attach adjacent trailing/leading punctuation cleanly inside math italics like O(N).
+    const key = styleKey(url, b, it, m);
+    const last = runs[runs.length - 1];
+
+    if (last && !last.isSpacer && last.key === key) {
+      if (needsSpace) last.parts.push(' ');
+      last.parts.push(item.trimmed);
     } else {
       if (needsSpace && runs.length > 0) {
-        runs.push({ url: null, parts: [' '], isSpacer: true });
+        runs.push({ isSpacer: true, parts: [' '] });
       }
-      runs.push({ url, parts: [item.trimmed] });
+      runs.push({ key, url, isBold: b, isItalic: it, isMono: m, parts: [item.trimmed] });
     }
   }
 
   const out = runs
-    .map((r) => (r.isSpacer ? ' ' : formatRunText(r)))
+    .map((r) => {
+      if (r.isSpacer) return ' ';
+      const text = r.parts.join('').replace(/\s+/g, ' ').trim();
+      if (!text) return '';
+      if (r.url && !/^[|—–-]+$/.test(text)) {
+        const linked = `[${text}](${r.url})`;
+        return wrapStyledText(linked, r.isBold, r.isItalic, false, true, allowStyles);
+      }
+      return wrapStyledText(text, r.isBold, r.isItalic, r.isMono, false, allowStyles);
+    })
     .join('')
+    .replace(/\*\* \*\*/g, ' ')
+    .replace(/\*\*\*\s+\*\*\*/g, ' ')
+    .replace(/(?<!\*)\*\s+\*(?!\*)/g, ' ')
+    .replace(/` `/g, ' ')
     .replace(/\s+/g, ' ')
     .replace(/\s+([,.;:)])/g, '$1')
     .replace(/([(])\s+/g, '$1')
     .replace(/\]\(([^)]+)\)\s+\[/g, ']($1) [')
     .trim();
 
+  // Keep markdown bullet prefixes clean even if the PDF put a style marker around the text.
   return out;
 }
 
@@ -183,7 +269,6 @@ function splitLineColumns(items, pageWidth, allowSplit) {
     return { leftItems: items, rightItems: [] };
   }
 
-  // Split at the widest horizontal gap whose right side sits in the right half of the page.
   let splitIdx = -1;
   let widestGap = 0;
   for (let i = 1; i < items.length; i++) {
@@ -205,7 +290,7 @@ function splitLineColumns(items, pageWidth, allowSplit) {
 }
 
 function isSectionHeading(text, maxHeight, bodyHeight) {
-  const clean = text.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').trim();
+  const clean = stripMarkdownFormatting(text).trim();
   if (!clean || clean.length > 48) return false;
   if (BULLET_LEVEL_0.test(clean) || BULLET_LEVEL_1.test(clean)) return false;
   if (/[.!?]$/.test(clean) || clean.includes('@') || clean.includes('||')) return false;
@@ -223,9 +308,14 @@ function cleanLineSeparators(text) {
     .trim();
 }
 
+export function detectSuggestedTemplate(pages) {
+  const { hasSmallCaps } = classifyFonts(pages);
+  return hasSmallCaps ? 'latex' : 'classic';
+}
+
 export function convertPdfPagesToMarkdown(pages) {
-  const iconFonts = detectIconFonts(pages);
-  const allItems = pages.flatMap((p) => normalizeTextItems(p, iconFonts));
+  const { fontMeta } = classifyFonts(pages);
+  const allItems = pages.flatMap((p) => normalizeTextItems(p, fontMeta));
   if (!allItems.length) {
     throw new Error('No selectable text found in this PDF. BranchCV only imports text-based PDFs.');
   }
@@ -234,7 +324,6 @@ export function convertPdfPagesToMarkdown(pages) {
   const blocks = [];
   let foundName = false;
   let inHeader = true;
-  let lastBulletIndent = null;
 
   for (let pIdx = 0; pIdx < pages.length; pIdx++) {
     const page = pages[pIdx];
@@ -242,7 +331,7 @@ export function convertPdfPagesToMarkdown(pages) {
     const linkAnnos = (page.annotations || []).filter(
       (a) => a.subtype === 'Link' && a.url && SAFE_URL_RE.test(a.url) && Array.isArray(a.rect) && a.rect.length === 4
     );
-    const items = normalizeTextItems(page, iconFonts);
+    const items = normalizeTextItems(page, fontMeta);
     const lines = groupItemsIntoLines(items, Math.max(2.5, bodyHeight * 0.35));
 
     for (let i = 0; i < lines.length; i++) {
@@ -253,26 +342,21 @@ export function convertPdfPagesToMarkdown(pages) {
 
       if (pIdx === 0 && !foundName && maxHeight >= bodyHeight * 1.32 && rawPlain.length <= 60) {
         foundName = true;
-        blocks.push({ type: 'name', text: `# ${joinSegmentWithLinks(line.items, linkAnnos)}` });
+        blocks.push({ type: 'name', text: `# ${joinSegmentWithLinks(line.items, linkAnnos, false)}` });
         continue;
       }
 
-      const plainJoined = joinSegmentWithLinks(line.items, linkAnnos);
-      const isHeading = isSectionHeading(plainJoined, maxHeight, bodyHeight);
-
-      if (isHeading) {
+      const plainCheck = joinSegmentWithLinks(line.items, linkAnnos, false);
+      if (isSectionHeading(plainCheck, maxHeight, bodyHeight)) {
         inHeader = false;
-        lastBulletIndent = null;
-        const cleanHeading = cleanLineSeparators(
-          plainJoined.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-        );
+        const cleanHeading = cleanLineSeparators(stripMarkdownFormatting(plainCheck));
         blocks.push({ type: 'section', text: `## ${cleanHeading}` });
         continue;
       }
 
       const { leftItems, rightItems } = splitLineColumns(line.items, pageWidth, !inHeader);
-      let leftText = joinSegmentWithLinks(leftItems, linkAnnos);
-      const rightText = joinSegmentWithLinks(rightItems, linkAnnos);
+      const leftText = joinSegmentWithLinks(leftItems, linkAnnos, true);
+      const rightText = joinSegmentWithLinks(rightItems, linkAnnos, true);
       const startX = leftItems[0]?.x ?? 0;
 
       if (inHeader) {
@@ -291,7 +375,6 @@ export function convertPdfPagesToMarkdown(pages) {
         const body = leftText.replace(BULLET_LEVEL_1, '').trim();
         const combined = rightText ? `${body} || ${rightText}` : body;
         blocks.push({ type: 'bullet', level: 1, text: combined, y: line.y, x: startX, height: maxHeight });
-        lastBulletIndent = { level: 1, x: startX, y: line.y };
         continue;
       }
 
@@ -299,30 +382,33 @@ export function convertPdfPagesToMarkdown(pages) {
         const body = leftText.replace(BULLET_LEVEL_0, '').trim();
         const combined = rightText ? `${body} || ${rightText}` : body;
         blocks.push({ type: 'bullet', level: 0, text: combined, y: line.y, x: startX, height: maxHeight });
-        lastBulletIndent = { level: 0, x: startX, y: line.y };
         continue;
       }
 
+      const plainLeft = stripMarkdownFormatting(leftText).trim();
       const prev = blocks[blocks.length - 1];
       const tightLineGap = prev && prev.y !== undefined ? prev.y - line.y <= bodyHeight * 1.7 : false;
+      const isNewLabelLine = SKILL_LABEL_RE.test(plainLeft);
+
       const isBulletContinuation =
         prev &&
         prev.type === 'bullet' &&
         !rightText &&
         tightLineGap &&
         !/^(GitHub Repository|Live Demo|Demo Video|Tech Stack:|Languages:|Frontend:|Backend|Core CS:|Cloud|Tools:|Soft Skills:)/i.test(
-          leftText.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+          plainLeft
         ) &&
         startX >= prev.x + 2;
 
       if (isBulletContinuation) {
-        prev.text = `${prev.text} ${leftText}`.replace(/\s+/g, ' ').trim();
+        prev.text = `${prev.text} ${leftText}`
+          .replace(/\*\* \*\*/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
         prev.y = line.y;
         continue;
       }
 
-      const plainLeft = leftText.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
-      const isNewLabelLine = SKILL_LABEL_RE.test(plainLeft);
       const isTechContinuation =
         prev &&
         prev.type === 'text' &&
@@ -339,7 +425,7 @@ export function convertPdfPagesToMarkdown(pages) {
       }
 
       const prevTextEndsDash =
-        prev && prev.type === 'text' && !rightText && /[–-]$/.test(prev.text) && /^\d{4}\b/.test(plainLeft);
+        prev && prev.type === 'text' && !rightText && /[–-]$/.test(stripMarkdownFormatting(prev.text)) && /^\d{4}\b/.test(plainLeft);
       if (prevTextEndsDash && tightLineGap) {
         prev.text = `${prev.text} ${leftText}`.replace(/\s+/g, ' ').trim();
         prev.y = line.y;
@@ -347,15 +433,13 @@ export function convertPdfPagesToMarkdown(pages) {
       }
 
       const combined = rightText ? `${leftText} || ${rightText}` : leftText;
-      const isTechLine = isNewLabelLine;
       blocks.push({
         type: 'text',
         text: combined,
         y: line.y,
         x: startX,
-        isTechLine,
+        isTechLine: isNewLabelLine,
       });
-      if (lastBulletIndent && !tightLineGap) lastBulletIndent = null;
     }
   }
 
@@ -392,7 +476,10 @@ export async function extractMarkdownFromPdfFile(file) {
   GlobalWorkerOptions.workerSrc = workerModule.default;
 
   const buffer = await file.arrayBuffer();
-  const loadingTask = getDocument({ data: new Uint8Array(buffer) });
+  const loadingTask = getDocument({
+    data: new Uint8Array(buffer),
+    fontExtraProperties: true,
+  });
 
   try {
     const pdf = await loadingTask.promise;
@@ -400,20 +487,35 @@ export async function extractMarkdownFromPdfFile(file) {
     for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
       const page = await pdf.getPage(pageNum);
       const viewport = page.getViewport({ scale: 1 });
+      await page.getOperatorList();
       const [textContent, annotations] = await Promise.all([
         page.getTextContent({ includeMarkedContent: false }),
         page.getAnnotations(),
       ]);
+
+      const fontNames = {};
+      for (const fontKey of Object.keys(textContent.styles || {})) {
+        try {
+          if (page.commonObjs.has(fontKey)) {
+            fontNames[fontKey] = page.commonObjs.get(fontKey)?.name || '';
+          }
+        } catch {
+          fontNames[fontKey] = '';
+        }
+      }
+
       pages.push({
         pageWidth: viewport.width,
         textItems: textContent.items || [],
         styles: textContent.styles || {},
+        fontNames,
         annotations: annotations || [],
       });
     }
     return {
       markdown: convertPdfPagesToMarkdown(pages),
       pageCount: pdf.numPages,
+      suggestedTemplate: detectSuggestedTemplate(pages),
     };
   } finally {
     await loadingTask.destroy();
