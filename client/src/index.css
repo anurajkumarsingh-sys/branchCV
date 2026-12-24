@@ -1,0 +1,48 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --diff-add-bg: #ecfdf5;
+  --diff-add-word: #a7f3d0;
+  --diff-add-ink: #065f46;
+  --diff-del-bg: #fff1f2;
+  --diff-del-word: #fecdd3;
+  --diff-del-ink: #9f1239;
+}
+
+.dark {
+  color-scheme: dark;
+  --diff-add-bg: rgba(16, 185, 129, 0.14);
+  --diff-add-word: rgba(16, 185, 129, 0.34);
+  --diff-add-ink: #6ee7b7;
+  --diff-del-bg: rgba(244, 63, 94, 0.14);
+  --diff-del-word: rgba(244, 63, 94, 0.34);
+  --diff-del-ink: #fda4af;
+}
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  @apply bg-surface text-ink dark:bg-canvas-dark dark:text-ink-dark;
+}
+
+.diff-add-row {
+  background-color: var(--diff-add-bg);
+}
+
+.diff-add-word {
+  background-color: var(--diff-add-word);
+  color: var(--diff-add-ink);
+  border-radius: 2px;
+}
+
+.diff-del-row {
+  background-color: var(--diff-del-bg);
+}
+
+.diff-del-word {
+  background-color: var(--diff-del-word);
+  color: var(--diff-del-ink);
+  border-radius: 2px;
+}

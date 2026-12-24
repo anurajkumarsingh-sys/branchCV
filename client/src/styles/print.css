@@ -1,0 +1,59 @@
+@page {
+  size: A4;
+  margin: 12mm 14mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .ats-preview-scroll {
+    overflow: visible !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    height: auto !important;
+  }
+
+  .ats-sheet {
+    display: block !important;
+    max-width: none !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    font-size: 10.5pt !important;
+    line-height: 1.32 !important;
+  }
+
+  .ats-sheet a {
+    color: #0f172a !important;
+    text-decoration: none !important;
+  }
+
+  .ats-section {
+    break-inside: avoid-page;
+    page-break-inside: avoid;
+  }
+
+  .ats-sheet h1,
+  .ats-sheet h2 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+}
