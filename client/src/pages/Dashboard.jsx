@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -12,11 +12,13 @@ import {
   Search,
   Sun,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { extractMarkdownFromPdfFile } from '../utils/pdfImporter';
 
 const STARTER_TEMPLATE = [
   '# Ananya Verma',
@@ -75,8 +77,11 @@ export default function Dashboard() {
   const [description, setDescription] = useState('');
   const [initialContent, setInitialContent] = useState(STARTER_TEMPLATE);
   const [showTemplate, setShowTemplate] = useState(false);
+  const [importingPdf, setImportingPdf] = useState(false);
+  const [importNotice, setImportNotice] = useState('');
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState('');
+  const pdfInputRef = useRef(null);
 
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -114,8 +119,32 @@ export default function Dashboard() {
     setDescription('');
     setInitialContent(STARTER_TEMPLATE);
     setShowTemplate(false);
+    setImportNotice('');
     setCreateError('');
     setCreateOpen(true);
+  };
+
+  const handleImportPdf = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setCreateError('');
+    setImportNotice('');
+    setImportingPdf(true);
+    try {
+      const { markdown, pageCount } = await extractMarkdownFromPdfFile(file);
+      setInitialContent(markdown);
+      setShowTemplate(true);
+      if (!title.trim()) {
+        const base = file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
+        if (base.length >= 2) setTitle(base.slice(0, 120));
+      }
+      setImportNotice(`Imported ${file.name} (${pageCount} ${pageCount === 1 ? 'page' : 'pages'}). Review Markdown below before creating.`);
+    } catch (err) {
+      setCreateError(err.message || 'Could not parse this PDF file.');
+    } finally {
+      setImportingPdf(false);
+    }
   };
 
   const handleCreate = async (e) => {
@@ -492,29 +521,55 @@ export default function Dashboard() {
                 />
               </div>
 
-              <div className="rounded-lg border border-zinc-200 dark:border-white/[0.1] bg-zinc-50 dark:bg-black/70 p-3.5">
-                <div className="flex items-center justify-between gap-2">
+              <div className="rounded-lg border border-zinc-200 dark:border-white/[0.1] bg-zinc-50 dark:bg-black/70 p-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-xs">
-                    <span className="font-medium text-zinc-900 dark:text-zinc-100">Starter template preloaded</span>
+                    <span className="font-medium text-zinc-900 dark:text-zinc-100">
+                      {importNotice ? 'PDF imported to Markdown' : 'Starter template preloaded'}
+                    </span>
                     <span className="ml-1.5 text-zinc-500">
-                      (B.Tech CSE Markdown on <code className="font-mono">main</code>)
+                      (on <code className="font-mono">main</code>)
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowTemplate((prev) => !prev)}
-                    className="text-xs font-medium text-zinc-900 dark:text-white underline underline-offset-2"
-                  >
-                    {showTemplate ? 'Hide' : 'Preview / Edit'}
-                  </button>
+                  <div className="flex items-center gap-2.5">
+                    <input
+                      ref={pdfInputRef}
+                      type="file"
+                      accept="application/pdf,.pdf"
+                      onChange={handleImportPdf}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      disabled={importingPdf}
+                      onClick={() => pdfInputRef.current?.click()}
+                      className="inline-flex items-center gap-1 rounded-full border border-zinc-300 dark:border-white/[0.18] bg-white dark:bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium text-zinc-900 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-white/[0.1] disabled:opacity-60 transition-colors"
+                    >
+                      <Upload className="h-3 w-3" />
+                      {importingPdf ? 'Importing...' : 'Import PDF'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowTemplate((prev) => !prev)}
+                      className="text-xs font-medium text-zinc-900 dark:text-white underline underline-offset-2"
+                    >
+                      {showTemplate ? 'Hide' : 'Preview / Edit'}
+                    </button>
+                  </div>
                 </div>
+
+                {importNotice && (
+                  <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                    {importNotice}
+                  </p>
+                )}
 
                 {showTemplate && (
                   <textarea
                     value={initialContent}
                     onChange={(e) => setInitialContent(e.target.value)}
                     rows={10}
-                    className="mt-3 w-full rounded-md border border-zinc-200 dark:border-white/[0.12] bg-white dark:bg-[#0B0B0E] p-2.5 font-mono text-xs leading-relaxed text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-zinc-500 dark:focus:border-white/40 scrollbar-thin"
+                    className="w-full rounded-md border border-zinc-200 dark:border-white/[0.12] bg-white dark:bg-[#0B0B0E] p-2.5 font-mono text-xs leading-relaxed text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-zinc-500 dark:focus:border-white/40 scrollbar-thin"
                   />
                 )}
               </div>

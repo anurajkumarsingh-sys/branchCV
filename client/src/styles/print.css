@@ -41,8 +41,14 @@
     line-height: 1.32 !important;
   }
 
+  .ats-sheet.ats-links-black a,
   .ats-sheet a {
     color: #0f172a !important;
+    text-decoration: none !important;
+  }
+
+  .ats-sheet.ats-links-blue a {
+    color: #1d4ed8 !important;
     text-decoration: none !important;
   }
 

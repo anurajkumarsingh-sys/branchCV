@@ -16,10 +16,12 @@ import {
   Save,
   Share2,
   Sun,
+  Upload,
   X,
 } from 'lucide-react';
 import api from '../api/axios';
 import { useTheme } from '../context/ThemeContext';
+import { extractMarkdownFromPdfFile } from '../utils/pdfImporter';
 import BranchSidebar from '../components/BranchGraph/BranchSidebar';
 import MarkdownEditor from '../components/Editor/MarkdownEditor';
 import AtsPreview from '../components/Preview/AtsPreview';
@@ -31,6 +33,7 @@ export default function Workspace() {
   const { isDark, toggleTheme } = useTheme();
   const activeBranchIdRef = useRef(null);
   const printRef = useRef(null);
+  const pdfInputRef = useRef(null);
 
   const [repo, setRepo] = useState(null);
   const [branches, setBranches] = useState([]);
@@ -48,6 +51,7 @@ export default function Workspace() {
   const [savingCommit, setSavingCommit] = useState(false);
   const [restoreConfirmOpen, setRestoreConfirmOpen] = useState(false);
   const [restoringCommit, setRestoringCommit] = useState(false);
+  const [importingPdf, setImportingPdf] = useState(false);
 
   const [syncing, setSyncing] = useState(false);
   const [pendingMergeParent, setPendingMergeParent] = useState(null);
@@ -475,6 +479,30 @@ export default function Workspace() {
     }
   };
 
+  const handleImportPdf = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !activeBranch || isTimeTraveling) return;
+    setImportingPdf(true);
+    try {
+      const { markdown, pageCount } = await extractMarkdownFromPdfFile(file);
+      runWithDirtyGuard(() => {
+        setDraft(markdown);
+        setCommitMessage(`Import ${file.name}`.slice(0, 120));
+        setRightTab('preview');
+        setMobileView('editor');
+        showToast(
+          'success',
+          `Imported ${file.name} (${pageCount} ${pageCount === 1 ? 'page' : 'pages'}). Review and Save Commit.`
+        );
+      });
+    } catch (err) {
+      showToast('error', err.message || 'Could not parse this PDF file.');
+    } finally {
+      setImportingPdf(false);
+    }
+  };
+
   if (loadingRepo) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-canvas dark:bg-black text-sm text-zinc-500">
@@ -536,6 +564,25 @@ export default function Workspace() {
         </div>
 
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <input
+            ref={pdfInputRef}
+            type="file"
+            accept="application/pdf,.pdf"
+            onChange={handleImportPdf}
+            className="hidden"
+          />
+          <button
+            type="button"
+            disabled={importingPdf || isTimeTraveling}
+            onClick={() => pdfInputRef.current?.click()}
+            aria-label="Import PDF"
+            title={isTimeTraveling ? 'Return to Latest to import a PDF' : 'Import PDF'}
+            className="inline-flex h-8 w-8 xl:h-auto xl:w-auto items-center justify-center gap-1.5 rounded-full border border-zinc-200 dark:border-white/[0.14] bg-white dark:bg-white/[0.03] xl:px-3 xl:py-1 text-xs font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/[0.08] disabled:opacity-50 transition-colors"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            <span className="hidden xl:inline">{importingPdf ? 'Importing...' : 'Import PDF'}</span>
+          </button>
+
           <Link
             to={`/repo/${repoId}/compare?from=${encodeURIComponent(repo.defaultBranchName || 'main')}&to=${encodeURIComponent(activeBranch?.name || 'main')}`}
             aria-label="Compare"
