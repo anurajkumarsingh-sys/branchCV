@@ -8,6 +8,7 @@ import {
   FileText,
   GitBranch,
   GitCompare,
+  HelpCircle,
   History,
   MessageSquare,
   Moon,
@@ -27,6 +28,7 @@ import MarkdownEditor from '../components/Editor/MarkdownEditor';
 import AtsPreview from '../components/Preview/AtsPreview';
 import CommentsPanel from '../components/Comments/CommentsPanel';
 import ShareModal from '../components/ShareModal/ShareModal';
+import CheatSheetModal from '../components/Editor/CheatSheetModal';
 
 export default function Workspace() {
   const { repoId } = useParams();
@@ -72,6 +74,7 @@ export default function Workspace() {
 
   const [discardAction, setDiscardAction] = useState(null);
   const [shareOpen, setShareOpen] = useState(false);
+  const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
 
@@ -806,6 +809,17 @@ export default function Workspace() {
               )}
             </div>
 
+            <button
+              type="button"
+              onClick={() => setCheatSheetOpen(true)}
+              aria-label="Markdown cheat sheet"
+              title="Formatting cheat sheet"
+              className="shrink-0 inline-flex h-8 w-8 sm:h-7 sm:w-auto items-center justify-center gap-1 rounded-full border border-zinc-200 dark:border-white/[0.12] bg-white dark:bg-[#0B0B0E] sm:px-2.5 text-[11px] font-medium text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-white/[0.06] transition-colors"
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Help</span>
+            </button>
+
             <input
               type="text"
               value={commitMessage}
@@ -994,6 +1008,8 @@ export default function Workspace() {
         branches={branches}
         activeBranch={activeBranch}
       />
+
+      <CheatSheetModal isOpen={cheatSheetOpen} onClose={() => setCheatSheetOpen(false)} />
 
       {restoreConfirmOpen && viewingCommit && activeBranch && (
         <div
