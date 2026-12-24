@@ -264,6 +264,64 @@ async function runTests(baseUrl, createdEmails) {
     assert.strictEqual(gLink.status, 200);
     assert.strictEqual(gLink.body.user.googleId, `google_link_${tag}`);
     console.log('PASS POST /api/auth/google links existing email account (200)');
+
+    const originalFetch = global.fetch;
+    try {
+      global.fetch = async (url, opts) => {
+        const u = String(url);
+        if (u.startsWith('https://oauth2.googleapis.com/tokeninfo')) {
+          return {
+            ok: true,
+            json: async () => ({ aud: 'wrong-client-id.apps.googleusercontent.com' }),
+          };
+        }
+        if (u.startsWith('https://www.googleapis.com/oauth2/v3/userinfo')) {
+          return { ok: true, json: async () => ({}) };
+        }
+        return originalFetch(url, opts);
+      };
+      const badAud = await req('/api/auth/google', {
+        method: 'POST',
+        body: { accessToken: 'foreign-app-token' },
+      });
+      assert.strictEqual(badAud.status, 401);
+      console.log('PASS POST /api/auth/google rejects accessToken audience mismatch (401)');
+
+      const atEmail = `vikram.${tag}@nit.edu`;
+      createdEmails.push(atEmail);
+      global.fetch = async (url, opts) => {
+        const u = String(url);
+        if (u.startsWith('https://oauth2.googleapis.com/tokeninfo')) {
+          return {
+            ok: true,
+            json: async () => ({ aud: process.env.GOOGLE_CLIENT_ID }),
+          };
+        }
+        if (u.startsWith('https://www.googleapis.com/oauth2/v3/userinfo')) {
+          return {
+            ok: true,
+            json: async () => ({
+              sub: `google_at_${tag}`,
+              email: atEmail,
+              email_verified: true,
+              name: 'Vikram Singh',
+              picture: 'https://example.com/vikram.png',
+            }),
+          };
+        }
+        return originalFetch(url, opts);
+      };
+      const gAt = await req('/api/auth/google', {
+        method: 'POST',
+        body: { accessToken: 'valid-access-token' },
+      });
+      assert.strictEqual(gAt.status, 200);
+      assert.strictEqual(gAt.body.user.email, atEmail);
+      assert.strictEqual(gAt.body.user.googleId, `google_at_${tag}`);
+      console.log('PASS POST /api/auth/google accepts verified accessToken (200)');
+    } finally {
+      global.fetch = originalFetch;
+    }
   } finally {
     OAuth2Client.prototype.verifyIdToken = originalVerify;
   }

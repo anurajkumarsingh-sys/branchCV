@@ -7,20 +7,23 @@
     <script>
       (function () {
         try {
-          if (localStorage.getItem('branchcv_theme') === 'dark') {
+          var saved = localStorage.getItem('branchcv_theme');
+          if (saved !== 'light') {
             document.documentElement.classList.add('dark');
           }
-        } catch (e) {}
+        } catch (e) {
+          document.documentElement.classList.add('dark');
+        }
       })();
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap"
       rel="stylesheet"
     />
   </head>
-  <body class="bg-white text-slate-900 antialiased dark:bg-[#0D1117] dark:text-[#E6EDF3]">
+  <body class="bg-white text-zinc-900 antialiased dark:bg-black dark:text-zinc-100">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

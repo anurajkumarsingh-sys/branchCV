@@ -1,11 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import {
-  Ban,
-  Check,
-  Copy,
-  Link2,
-  X,
-} from 'lucide-react';
+import { Ban, Check, Copy, Link2, X } from 'lucide-react';
 import api from '../../api/axios';
 
 const DURATION_OPTIONS = [
@@ -124,16 +118,16 @@ export default function ShareModal({ isOpen, onClose, repoId, branches = [], act
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 dark:bg-black/65 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 dark:bg-black/80 backdrop-blur-sm p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="share-modal-title"
     >
-      <div className="w-full max-w-lg rounded-xl border border-subtle dark:border-subtle-dark bg-surface dark:bg-surface-dark shadow-xl overflow-hidden flex flex-col max-h-[88vh]">
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-subtle dark:border-subtle-dark">
+      <div className="w-full max-w-lg rounded-2xl border border-zinc-200 dark:border-white/[0.14] bg-white dark:bg-[#0B0B0E] shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-200 dark:border-white/[0.08]">
           <div className="flex items-center gap-2">
-            <Link2 className="h-4 w-4 text-branch-text dark:text-branch-dark-text" />
-            <h2 id="share-modal-title" className="text-sm font-semibold">
+            <Link2 className="h-4 w-4 text-zinc-500 dark:text-zinc-300" />
+            <h2 id="share-modal-title" className="font-display text-lg text-zinc-950 dark:text-white">
               Share for Peer Review
             </h2>
           </div>
@@ -141,17 +135,17 @@ export default function ShareModal({ isOpen, onClose, repoId, branches = [], act
             type="button"
             onClick={onClose}
             aria-label="Close share modal"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-muted hover:bg-canvas dark:hover:bg-canvas-dark"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-100 dark:hover:bg-white/[0.08]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="overflow-y-auto p-5 space-y-5">
+        <div className="overflow-y-auto p-5 space-y-5 scrollbar-thin">
           {error && (
             <div
               role="alert"
-              className="rounded-md border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-300"
+              className="rounded-lg border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-300"
             >
               {error}
             </div>
@@ -160,14 +154,14 @@ export default function ShareModal({ isOpen, onClose, repoId, branches = [], act
           <form onSubmit={handleCreate} className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div>
-                <label htmlFor="share-branch" className="block text-[11px] font-medium text-ink-muted dark:text-ink-dark-muted mb-1">
+                <label htmlFor="share-branch" className="block text-[11px] font-medium text-zinc-500 mb-1">
                   Branch
                 </label>
                 <select
                   id="share-branch"
                   value={branchId}
                   onChange={(e) => setBranchId(e.target.value)}
-                  className="w-full rounded-md border border-subtle dark:border-subtle-dark bg-canvas dark:bg-canvas-dark px-2.5 py-1.5 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                  className="h-9 w-full rounded-lg border border-zinc-200 dark:border-white/[0.12] bg-zinc-50 dark:bg-black px-2.5 font-mono text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-zinc-400 dark:focus:border-white/35"
                 >
                   {branches.map((b) => (
                     <option key={b._id} value={b._id}>
@@ -178,29 +172,29 @@ export default function ShareModal({ isOpen, onClose, repoId, branches = [], act
               </div>
 
               <div>
-                <label htmlFor="share-role" className="block text-[11px] font-medium text-ink-muted dark:text-ink-dark-muted mb-1">
+                <label htmlFor="share-role" className="block text-[11px] font-medium text-zinc-500 mb-1">
                   Access
                 </label>
                 <select
                   id="share-role"
                   value={role}
                   onChange={(e) => setRole(e.target.value)}
-                  className="w-full rounded-md border border-subtle dark:border-subtle-dark bg-canvas dark:bg-canvas-dark px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                  className="h-9 w-full rounded-lg border border-zinc-200 dark:border-white/[0.12] bg-zinc-50 dark:bg-black px-2.5 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-zinc-400 dark:focus:border-white/35"
                 >
-                  <option value="reviewer">Reviewer (Can comment)</option>
+                  <option value="reviewer">Reviewer</option>
                   <option value="view">View-Only</option>
                 </select>
               </div>
 
               <div>
-                <label htmlFor="share-duration" className="block text-[11px] font-medium text-ink-muted dark:text-ink-dark-muted mb-1">
+                <label htmlFor="share-duration" className="block text-[11px] font-medium text-zinc-500 mb-1">
                   Expires in
                 </label>
                 <select
                   id="share-duration"
                   value={duration}
                   onChange={(e) => setDuration(e.target.value)}
-                  className="w-full rounded-md border border-subtle dark:border-subtle-dark bg-canvas dark:bg-canvas-dark px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                  className="h-9 w-full rounded-lg border border-zinc-200 dark:border-white/[0.12] bg-zinc-50 dark:bg-black px-2.5 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-zinc-400 dark:focus:border-white/35"
                 >
                   {DURATION_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -214,28 +208,28 @@ export default function ShareModal({ isOpen, onClose, repoId, branches = [], act
             <button
               type="submit"
               disabled={creating}
-              className="w-full rounded-md bg-ink text-white dark:bg-ink-dark dark:text-canvas-dark py-2 text-xs font-medium hover:opacity-90 disabled:opacity-60 transition-opacity"
+              className="w-full rounded-full bg-zinc-950 text-white dark:bg-white dark:text-black py-2 text-xs font-medium hover:opacity-90 disabled:opacity-60 transition-opacity"
             >
               {creating ? 'Generating link...' : 'Generate & Copy Share Link'}
             </button>
           </form>
 
           {latestCreatedUrl && (
-            <div className="rounded-md border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-500/10 p-3 space-y-1.5">
+            <div className="rounded-xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-500/[0.08] p-3.5 space-y-2">
               <p className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300">
-                Link ready — send it to your senior or peer on WhatsApp/Slack:
+                Link ready — send it to your senior or peer on WhatsApp:
               </p>
               <div className="flex items-center gap-2">
                 <input
                   type="text"
                   readOnly
                   value={latestCreatedUrl}
-                  className="flex-1 min-w-0 rounded border border-emerald-200 dark:border-emerald-500/30 bg-white dark:bg-canvas-dark px-2 py-1 font-mono text-[11px]"
+                  className="flex-1 min-w-0 rounded-lg border border-emerald-200 dark:border-emerald-500/30 bg-white dark:bg-black px-2.5 py-1 font-mono text-[11px] text-zinc-900 dark:text-zinc-100"
                 />
                 <button
                   type="button"
                   onClick={() => handleCopy('latest', latestCreatedUrl)}
-                  className="inline-flex shrink-0 items-center gap-1 rounded border border-emerald-300 dark:border-emerald-500/40 px-2.5 py-1 text-[11px] font-medium text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100/70 dark:hover:bg-emerald-500/20"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-300 dark:border-emerald-500/40 px-3 py-1 text-[11px] font-medium text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100/70 dark:hover:bg-emerald-500/20"
                 >
                   {copiedId === 'latest' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
                   {copiedId === 'latest' ? 'Copied' : 'Copy'}
@@ -245,16 +239,14 @@ export default function ShareModal({ isOpen, onClose, repoId, branches = [], act
           )}
 
           <div className="space-y-2">
-            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted dark:text-ink-dark-muted">
+            <h3 className="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
               Existing Share Links ({shares.length})
             </h3>
 
             {loading ? (
-              <p className="text-xs text-ink-muted dark:text-ink-dark-muted py-3">
-                Loading links...
-              </p>
+              <p className="text-xs text-zinc-500 py-3">Loading links...</p>
             ) : shares.length === 0 ? (
-              <p className="text-xs text-ink-muted dark:text-ink-dark-muted py-3 border border-dashed border-subtle dark:border-subtle-dark rounded-md text-center">
+              <p className="text-xs text-zinc-500 py-4 border border-dashed border-zinc-200 dark:border-white/[0.12] rounded-xl text-center">
                 No share links generated yet.
               </p>
             ) : (
@@ -266,37 +258,37 @@ export default function ShareModal({ isOpen, onClose, repoId, branches = [], act
                   return (
                     <div
                       key={share._id}
-                      className={`rounded-md border p-3 flex flex-wrap items-center justify-between gap-2 text-xs ${
+                      className={`rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2 text-xs ${
                         inactive
-                          ? 'border-subtle dark:border-subtle-dark bg-canvas/70 dark:bg-canvas-dark/50 opacity-70'
-                          : 'border-subtle dark:border-subtle-dark bg-canvas dark:bg-canvas-dark'
+                          ? 'border-zinc-200 dark:border-white/[0.06] bg-zinc-50/70 dark:bg-black/40 opacity-65'
+                          : 'border-zinc-200 dark:border-white/[0.1] bg-zinc-50 dark:bg-[#050507]'
                       }`}
                     >
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="rounded-full border border-branch-border dark:border-branch-dark-border bg-branch-bg dark:bg-branch-dark-bg px-2 py-px font-mono text-[10px] text-branch-text dark:text-branch-dark-text">
+                          <span className="rounded-full border border-zinc-200 dark:border-white/[0.14] bg-white dark:bg-white/[0.05] px-2 py-px font-mono text-[10px] text-zinc-800 dark:text-zinc-200">
                             {share.branchName}
                           </span>
                           <span
-                            className={`rounded px-1.5 py-px text-[10px] font-medium ${
+                            className={`rounded-full px-2 py-px text-[10px] font-medium ${
                               share.role === 'reviewer'
                                 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-                                : 'bg-slate-200/70 text-slate-700 dark:bg-slate-700/60 dark:text-slate-300'
+                                : 'bg-zinc-200/70 text-zinc-700 dark:bg-white/[0.08] dark:text-zinc-300'
                             }`}
                           >
                             {share.role === 'reviewer' ? 'Reviewer' : 'View-Only'}
                           </span>
                           {share.isRevoked ? (
-                            <span className="rounded bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300 px-1.5 py-px text-[10px] font-medium">
+                            <span className="rounded-full bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300 px-2 py-px text-[10px] font-medium">
                               Revoked
                             </span>
                           ) : share.isExpired ? (
-                            <span className="rounded bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 px-1.5 py-px text-[10px] font-medium">
+                            <span className="rounded-full bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 px-2 py-px text-[10px] font-medium">
                               Expired
                             </span>
                           ) : null}
                         </div>
-                        <p className="font-mono text-[10px] text-ink-muted dark:text-ink-dark-muted truncate">
+                        <p className="font-mono text-[10px] text-zinc-500 truncate">
                           /share/{share.token.slice(0, 14)}… · expires {formatExpiry(share.expiresAt)}
                         </p>
                       </div>
@@ -306,10 +298,10 @@ export default function ShareModal({ isOpen, onClose, repoId, branches = [], act
                           <button
                             type="button"
                             onClick={() => handleCopy(share._id, url)}
-                            className="inline-flex items-center gap-1 rounded border border-subtle dark:border-subtle-dark bg-surface dark:bg-surface-dark px-2 py-1 text-[11px] font-medium hover:bg-subtle/40 dark:hover:bg-subtle-dark/40"
+                            className="inline-flex items-center gap-1 rounded-full border border-zinc-200 dark:border-white/[0.14] bg-white dark:bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/[0.1]"
                           >
                             {copiedId === share._id ? (
-                              <Check className="h-3 w-3 text-emerald-600" />
+                              <Check className="h-3 w-3 text-emerald-500" />
                             ) : (
                               <Copy className="h-3 w-3" />
                             )}
@@ -319,7 +311,7 @@ export default function ShareModal({ isOpen, onClose, repoId, branches = [], act
                             type="button"
                             disabled={revokingId === share._id}
                             onClick={() => handleRevoke(share._id)}
-                            className="inline-flex items-center gap-1 rounded border border-rose-200 dark:border-rose-500/30 px-2 py-1 text-[11px] font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 disabled:opacity-60"
+                            className="inline-flex items-center gap-1 rounded-full border border-rose-200 dark:border-rose-500/30 px-2.5 py-1 text-[11px] font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 disabled:opacity-60"
                           >
                             <Ban className="h-3 w-3" />
                             Revoke

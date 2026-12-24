@@ -67,10 +67,10 @@ export default function MarkdownEditor({
   const hasOpenComments = (lineNum) => (commentCounts[lineNum] || 0) > 0;
 
   return (
-    <div className="relative flex flex-1 min-h-0 bg-surface dark:bg-canvas-dark overflow-hidden font-mono text-[13px]">
+    <div className="relative flex flex-1 min-h-0 bg-white dark:bg-[#060608] overflow-hidden font-mono text-[13px]">
       <div
         ref={gutterRef}
-        className="w-14 shrink-0 overflow-hidden select-none border-r border-subtle dark:border-subtle-dark bg-canvas dark:bg-surface-dark py-3"
+        className="w-10 sm:w-14 shrink-0 overflow-hidden select-none border-r border-zinc-200 dark:border-white/[0.07] bg-zinc-50/70 dark:bg-[#050507] py-3"
       >
         {lines.map((_, idx) => {
           const lineNum = idx + 1;
@@ -89,12 +89,12 @@ export default function MarkdownEditor({
               style={{ height: `${LINE_HEIGHT_PX}px`, lineHeight: `${LINE_HEIGHT_PX}px` }}
               className={`w-full flex items-center justify-end gap-1 pr-2 text-[11px] transition-colors ${
                 isSelected
-                  ? 'bg-indigo-100/80 dark:bg-indigo-500/20 text-branch-text dark:text-branch-dark-text font-semibold'
-                  : 'text-ink-muted/70 dark:text-ink-dark-muted/70 hover:text-ink dark:hover:text-ink-dark hover:bg-subtle/40 dark:hover:bg-subtle-dark/40'
+                  ? 'bg-zinc-200/70 dark:bg-white/[0.08] text-zinc-950 dark:text-white font-semibold'
+                  : 'text-zinc-400 dark:text-zinc-600 hover:text-zinc-700 dark:hover:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-white/[0.04]'
               }`}
             >
               {count > 0 && (
-                <span className="inline-block h-1.5 w-1.5 rounded-full bg-indigo-500 dark:bg-indigo-400 shrink-0" />
+                <span className="inline-block h-1.5 w-1.5 rounded-full bg-amber-500 dark:bg-amber-400 shrink-0" />
               )}
               <span>{lineNum}</span>
             </button>
@@ -118,7 +118,7 @@ export default function MarkdownEditor({
                 style={{ height: `${LINE_HEIGHT_PX}px` }}
                 className={
                   isSelected
-                    ? 'bg-indigo-50 dark:bg-indigo-500/15 border-l-2 border-indigo-500'
+                    ? 'bg-zinc-100 dark:bg-white/[0.06] border-l-2 border-zinc-900 dark:border-white/70'
                     : hasComment
                     ? 'bg-amber-50/70 dark:bg-amber-500/10 border-l-2 border-amber-400/70'
                     : 'border-l-2 border-transparent'
@@ -141,10 +141,10 @@ export default function MarkdownEditor({
           wrap="off"
           aria-label="Resume Markdown Editor"
           style={{ lineHeight: `${LINE_HEIGHT_PX}px` }}
-          className={`relative z-10 h-full w-full resize-none overflow-auto bg-transparent px-4 py-3 font-mono text-[13px] whitespace-pre focus:outline-none ${
+          className={`relative z-10 h-full w-full resize-none overflow-auto bg-transparent px-2.5 sm:px-4 py-3 font-mono text-[12.5px] sm:text-[13px] whitespace-pre focus:outline-none scrollbar-thin ${
             readOnly
-              ? 'text-ink-muted dark:text-ink-dark-muted cursor-default'
-              : 'text-ink dark:text-ink-dark'
+              ? 'text-zinc-500 dark:text-zinc-400 cursor-default'
+              : 'text-zinc-900 dark:text-zinc-100'
           }`}
         />
       </div>

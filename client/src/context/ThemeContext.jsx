@@ -1,14 +1,17 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 const THEME_KEY = 'branchcv_theme';
+const TRANSITION_MS = 440;
 const ThemeContext = createContext(null);
 
 export function ThemeProvider({ children }) {
+  const transitionTimerRef = useRef(null);
   const [theme, setTheme] = useState(() => {
     try {
-      return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
+      return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark';
     } catch {
-      return 'light';
+      return 'dark';
     }
   });
 
@@ -26,12 +29,49 @@ export function ThemeProvider({ children }) {
     }
   }, [theme]);
 
+  useEffect(() => {
+    return () => {
+      if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
+    };
+  }, []);
+
+  const applyThemeWithSync = (nextTheme) => {
+    const root = document.documentElement;
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (!prefersReduced && typeof document.startViewTransition === 'function') {
+      document.startViewTransition(() => {
+        flushSync(() => {
+          root.classList.toggle('dark', nextTheme === 'dark');
+          setTheme(nextTheme);
+        });
+      });
+      return;
+    }
+
+    root.classList.add('theme-transition');
+    if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
+    setTheme(nextTheme);
+    transitionTimerRef.current = setTimeout(() => {
+      root.classList.remove('theme-transition');
+    }, TRANSITION_MS);
+  };
+
   const toggleTheme = () => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+    applyThemeWithSync(theme === 'dark' ? 'light' : 'dark');
+  };
+
+  const setThemeSmooth = (nextTheme) => {
+    if (nextTheme === theme) return;
+    applyThemeWithSync(nextTheme);
   };
 
   return (
-    <ThemeContext.Provider value={{ theme, setTheme, toggleTheme, isDark: theme === 'dark' }}>
+    <ThemeContext.Provider
+      value={{ theme, setTheme: setThemeSmooth, toggleTheme, isDark: theme === 'dark' }}
+    >
       {children}
     </ThemeContext.Provider>
   );

@@ -12,6 +12,7 @@ import {
   MessageSquare,
   Moon,
   PanelLeft,
+  RotateCcw,
   Save,
   Share2,
   Sun,
@@ -45,6 +46,8 @@ export default function Workspace() {
   const [viewingContent, setViewingContent] = useState('');
   const [commitMessage, setCommitMessage] = useState('');
   const [savingCommit, setSavingCommit] = useState(false);
+  const [restoreConfirmOpen, setRestoreConfirmOpen] = useState(false);
+  const [restoringCommit, setRestoringCommit] = useState(false);
 
   const [syncing, setSyncing] = useState(false);
   const [pendingMergeParent, setPendingMergeParent] = useState(null);
@@ -265,7 +268,43 @@ export default function Workspace() {
     if (!activeBranch) return;
     setViewingCommit(null);
     setViewingContent('');
+    setRestoreConfirmOpen(false);
     loadComments(activeBranch._id);
+  };
+
+  const handleRestoreCommit = async () => {
+    if (!activeBranch || !viewingCommit) return;
+    setRestoringCommit(true);
+    try {
+      const targetHash = viewingCommit.shortHash;
+      const restoreMsg = `Restore ${targetHash}: ${viewingCommit.message}`.slice(0, 200);
+      const res = await api.post(
+        `/repos/${repoId}/branches/${activeBranch._id}/commits`,
+        {
+          content: viewingContent,
+          message: restoreMsg,
+          expectedHeadCommitId: activeBranch.headCommitId,
+        }
+      );
+
+      const newCommit = res.data.commit;
+      const updatedBranch = res.data.branch;
+      setBranches((prev) => prev.map((b) => (b._id === updatedBranch._id ? updatedBranch : b)));
+      setCommits((prev) => [newCommit, ...prev]);
+      setHeadContent(viewingContent);
+      setDraft(viewingContent);
+      setViewingCommit(null);
+      setViewingContent('');
+      setPendingMergeParent(null);
+      setCommitMessage('');
+      setRestoreConfirmOpen(false);
+      showToast('success', `Restored ${targetHash} as ${newCommit.shortHash}`);
+      await loadComments(activeBranch._id);
+    } catch (err) {
+      showToast('error', err.response?.data?.error || 'Could not restore commit.');
+    } finally {
+      setRestoringCommit(false);
+    }
   };
 
   const handleSaveCommit = async (e) => {
@@ -438,7 +477,7 @@ export default function Workspace() {
 
   if (loadingRepo) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-canvas dark:bg-canvas-dark text-sm text-ink-muted dark:text-ink-dark-muted">
+      <div className="min-h-screen flex items-center justify-center bg-canvas dark:bg-black text-sm text-zinc-500">
         Loading workspace...
       </div>
     );
@@ -446,14 +485,14 @@ export default function Workspace() {
 
   if (pageError || !repo) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-canvas dark:bg-canvas-dark px-4">
-        <div className="max-w-md w-full rounded-lg border border-subtle dark:border-subtle-dark bg-surface dark:bg-surface-dark p-6 space-y-3 text-center">
+      <div className="min-h-screen flex items-center justify-center bg-canvas dark:bg-black px-4">
+        <div className="max-w-md w-full rounded-2xl border border-zinc-200 dark:border-white/[0.12] bg-white dark:bg-[#0B0B0E] p-6 space-y-3 text-center">
           <p className="text-sm font-medium text-rose-700 dark:text-rose-400">
             {pageError || 'Repository not found'}
           </p>
           <Link
             to="/dashboard"
-            className="inline-flex items-center gap-1.5 rounded-md border border-subtle dark:border-subtle-dark px-3 py-1.5 text-sm hover:bg-canvas dark:hover:bg-canvas-dark"
+            className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 dark:border-white/[0.14] px-4 py-1.5 text-sm hover:bg-zinc-100 dark:hover:bg-white/[0.06]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to dashboard
@@ -464,14 +503,14 @@ export default function Workspace() {
   }
 
   return (
-    <div className="h-screen flex flex-col bg-surface dark:bg-canvas-dark text-ink dark:text-ink-dark overflow-hidden">
-      <header className="no-print h-12 shrink-0 border-b border-subtle dark:border-subtle-dark bg-surface dark:bg-surface-dark px-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
+    <div className="h-[100dvh] flex flex-col bg-surface dark:bg-black text-ink dark:text-zinc-100 overflow-hidden">
+      <header className="no-print h-14 shrink-0 border-b border-zinc-200 dark:border-white/[0.08] bg-white dark:bg-[#050507] px-2.5 sm:px-3 flex items-center justify-between gap-1.5 sm:gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
           <button
             type="button"
             onClick={() => setMobileSidebarOpen(true)}
             aria-label="Open branches and history"
-            className="lg:hidden inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-subtle dark:border-subtle-dark text-ink-muted dark:text-ink-dark-muted hover:bg-canvas dark:hover:bg-canvas-dark"
+            className="lg:hidden inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-200 dark:border-white/[0.12] text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-white/[0.06]"
           >
             <PanelLeft className="h-4 w-4" />
           </button>
@@ -479,25 +518,29 @@ export default function Workspace() {
           <Link
             to="/dashboard"
             title="Back to dashboard"
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink-muted dark:text-ink-dark-muted hover:text-ink dark:hover:text-ink-dark hover:bg-canvas dark:hover:bg-canvas-dark"
+            className="hidden sm:inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-white/[0.06]"
           >
             <ArrowLeft className="h-4 w-4" />
           </Link>
 
-          <h1 className="text-sm font-semibold tracking-tight truncate">{repo.title}</h1>
+          <h1 className="text-xs sm:text-sm font-semibold tracking-tight truncate text-zinc-950 dark:text-white">
+            {repo.title}
+          </h1>
 
           {activeBranch && (
-            <span className="hidden sm:inline-flex shrink-0 items-center gap-1 rounded-full border border-branch-border dark:border-branch-dark-border bg-branch-bg dark:bg-branch-dark-bg px-2 py-0.5 font-mono text-[11px] font-medium text-branch-text dark:text-branch-dark-text">
+            <span className="hidden sm:inline-flex shrink-0 items-center gap-1.5 rounded-full border border-zinc-200 dark:border-white/[0.14] bg-zinc-50 dark:bg-white/[0.05] px-2.5 py-0.5 font-mono text-[11px] font-medium text-zinc-800 dark:text-zinc-200">
               <GitBranch className="h-2.5 w-2.5" />
               {activeBranch.name}
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <Link
             to={`/repo/${repoId}/compare?from=${encodeURIComponent(repo.defaultBranchName || 'main')}&to=${encodeURIComponent(activeBranch?.name || 'main')}`}
-            className="inline-flex items-center gap-1.5 rounded-md border border-subtle dark:border-subtle-dark px-2.5 py-1 text-xs font-medium hover:bg-canvas dark:hover:bg-canvas-dark transition-colors"
+            aria-label="Compare"
+            title="Compare"
+            className="inline-flex h-8 w-8 sm:h-auto sm:w-auto items-center justify-center gap-1.5 rounded-full border border-zinc-200 dark:border-white/[0.14] bg-white dark:bg-white/[0.03] sm:px-3 sm:py-1 text-xs font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/[0.08] transition-colors"
           >
             <GitCompare className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Compare</span>
@@ -508,7 +551,7 @@ export default function Workspace() {
             onClick={() => setShareOpen(true)}
             aria-label="Share for Review"
             title="Share for Review"
-            className="inline-flex items-center gap-1.5 rounded-md border border-subtle dark:border-subtle-dark px-2.5 py-1 text-xs font-medium hover:bg-canvas dark:hover:bg-canvas-dark transition-colors"
+            className="inline-flex h-8 w-8 md:h-auto md:w-auto items-center justify-center gap-1.5 rounded-full border border-zinc-200 dark:border-white/[0.14] bg-white dark:bg-white/[0.03] md:px-3 md:py-1 text-xs font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/[0.08] transition-colors"
           >
             <Share2 className="h-3.5 w-3.5" />
             <span className="hidden md:inline">Share for Review</span>
@@ -519,7 +562,7 @@ export default function Workspace() {
             onClick={() => handleExportPdf()}
             aria-label="Export PDF"
             title="Export PDF"
-            className="inline-flex items-center gap-1.5 rounded-md border border-subtle dark:border-subtle-dark px-2.5 py-1 text-xs font-medium hover:bg-canvas dark:hover:bg-canvas-dark transition-colors"
+            className="inline-flex h-8 w-8 md:h-auto md:w-auto items-center justify-center gap-1.5 rounded-full bg-zinc-950 text-white dark:bg-white dark:text-black md:px-3 md:py-1 text-xs font-medium hover:opacity-90 transition-opacity"
           >
             <Download className="h-3.5 w-3.5" />
             <span className="hidden md:inline">Export PDF</span>
@@ -529,14 +572,14 @@ export default function Workspace() {
             type="button"
             onClick={toggleTheme}
             aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-subtle dark:border-subtle-dark text-ink-muted dark:text-slate-100 hover:bg-canvas dark:hover:bg-canvas-dark"
+            className="inline-flex h-8 w-8 sm:h-7 sm:w-7 items-center justify-center rounded-full border border-zinc-200 dark:border-white/[0.14] text-zinc-600 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-white/[0.08]"
           >
             {isDark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
           </button>
         </div>
       </header>
 
-      <div className="no-print lg:hidden flex items-center border-b border-subtle dark:border-subtle-dark bg-canvas dark:bg-surface-dark px-2 py-1.5 gap-1">
+      <div className="no-print lg:hidden flex items-center border-b border-zinc-200 dark:border-white/[0.08] bg-zinc-50 dark:bg-[#050507] px-2 gap-1">
         {[
           { id: 'editor', label: 'Editor' },
           { id: 'preview', label: 'Preview' },
@@ -546,13 +589,16 @@ export default function Workspace() {
             key={t.id}
             type="button"
             onClick={() => setMobileView(t.id)}
-            className={`flex-1 rounded px-2 py-1 text-xs font-medium ${
+            className={`relative flex-1 py-2 text-xs font-medium ${
               mobileView === t.id
-                ? 'bg-surface dark:bg-canvas-dark border border-subtle dark:border-subtle-dark text-ink dark:text-ink-dark'
-                : 'text-ink-muted dark:text-ink-dark-muted'
+                ? 'text-zinc-950 dark:text-white'
+                : 'text-zinc-500'
             }`}
           >
             {t.label}
+            {mobileView === t.id && (
+              <span className="absolute inset-x-3 bottom-0 h-[1.5px] bg-zinc-950 dark:bg-white rounded-full" />
+            )}
           </button>
         ))}
       </div>
@@ -579,7 +625,7 @@ export default function Workspace() {
 
         {mobileSidebarOpen && (
           <div className="lg:hidden fixed inset-0 z-40 flex">
-            <div className="relative z-10 h-full shadow-xl">
+            <div className="relative z-10 h-full shadow-2xl">
               <BranchSidebar
                 branches={branches}
                 activeBranch={activeBranch}
@@ -602,7 +648,7 @@ export default function Workspace() {
               type="button"
               aria-label="Close sidebar"
               onClick={() => setMobileSidebarOpen(false)}
-              className="flex-1 bg-slate-900/40 dark:bg-black/60"
+              className="flex-1 bg-black/60 backdrop-blur-sm"
             />
           </div>
         )}
@@ -610,10 +656,10 @@ export default function Workspace() {
         <section
           className={`no-print ${
             mobileView === 'editor' ? 'flex' : 'hidden'
-          } lg:flex flex-col flex-1 min-w-0 min-h-0 border-r border-subtle dark:border-subtle-dark`}
+          } lg:flex flex-col flex-1 min-w-0 min-h-0 border-r border-zinc-200 dark:border-white/[0.08]`}
         >
           {isTimeTraveling && viewingCommit && (
-            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-amber-50 dark:bg-amber-500/10 border-b border-amber-200 dark:border-amber-500/30 text-xs text-amber-900 dark:text-amber-200">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-amber-50 dark:bg-amber-500/10 border-b border-amber-200 dark:border-amber-500/25 text-xs text-amber-900 dark:text-amber-200">
               <div className="flex items-center gap-2 min-w-0">
                 <History className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">
@@ -621,18 +667,42 @@ export default function Workspace() {
                   {' '}({viewingCommit.isSnapshot ? 'SNAP' : 'DELTA'}, read-only): {viewingCommit.message}
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={returnToLatest}
-                className="shrink-0 rounded border border-amber-300 dark:border-amber-500/40 bg-white dark:bg-canvas-dark px-2.5 py-1 text-[11px] font-medium hover:bg-amber-100/60 dark:hover:bg-amber-500/20"
-              >
-                Return to Latest
-              </button>
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                {(viewingCommit.parentId || activeBranch?.headCommitId) && (
+                  <Link
+                    to={
+                      viewingCommit.parentId
+                        ? `/repo/${repoId}/compare?from=${viewingCommit.parentId}&to=${viewingCommit._id}`
+                        : `/repo/${repoId}/compare?from=${viewingCommit._id}&to=${activeBranch.headCommitId}`
+                    }
+                    className="inline-flex items-center gap-1 rounded-full border border-amber-300 dark:border-amber-500/40 bg-white dark:bg-black px-2.5 py-0.5 text-[11px] font-medium hover:bg-amber-100/60 dark:hover:bg-amber-500/20"
+                  >
+                    <GitCompare className="h-3 w-3" />
+                    {viewingCommit.parentId ? 'View Diff' : 'Diff vs Latest'}
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setRestoreConfirmOpen(true)}
+                  disabled={restoringCommit}
+                  className="inline-flex items-center gap-1 rounded-full bg-amber-600 text-white dark:bg-amber-400 dark:text-black px-2.5 py-0.5 text-[11px] font-medium hover:opacity-90 disabled:opacity-60"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  Restore this commit
+                </button>
+                <button
+                  type="button"
+                  onClick={returnToLatest}
+                  className="rounded-full border border-amber-300 dark:border-amber-500/40 bg-white dark:bg-black px-2.5 py-0.5 text-[11px] font-medium hover:bg-amber-100/60 dark:hover:bg-amber-500/20"
+                >
+                  Return to Latest
+                </button>
+              </div>
             </div>
           )}
 
           {pendingMergeParent && !isTimeTraveling && (
-            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-rose-50 dark:bg-rose-500/10 border-b border-rose-200 dark:border-rose-500/30 text-xs text-rose-900 dark:text-rose-200">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-rose-50 dark:bg-rose-500/10 border-b border-rose-200 dark:border-rose-500/25 text-xs text-rose-900 dark:text-rose-200">
               <div className="flex items-center gap-2 min-w-0">
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                 <span>
@@ -645,7 +715,7 @@ export default function Workspace() {
               <button
                 type="button"
                 onClick={cancelPendingMerge}
-                className="shrink-0 rounded border border-rose-300 dark:border-rose-500/40 bg-white dark:bg-canvas-dark px-2 py-0.5 text-[11px] font-medium"
+                className="shrink-0 rounded-full border border-rose-300 dark:border-rose-500/40 bg-white dark:bg-black px-2.5 py-0.5 text-[11px] font-medium"
               >
                 Cancel Merge
               </button>
@@ -665,19 +735,17 @@ export default function Workspace() {
 
           <form
             onSubmit={handleSaveCommit}
-            className="shrink-0 border-t border-subtle dark:border-subtle-dark bg-canvas dark:bg-surface-dark px-3 py-2 flex flex-wrap sm:flex-nowrap items-center gap-2"
+            className="shrink-0 border-t border-zinc-200 dark:border-white/[0.08] bg-zinc-50/70 dark:bg-[#050507] px-2.5 sm:px-3 py-2 sm:py-2.5 flex flex-wrap sm:flex-nowrap items-center gap-2"
           >
-            <div className="shrink-0 flex items-center gap-1.5 text-[11px] font-mono">
+            <div className="shrink-0 hidden sm:flex items-center gap-1.5 text-[11px] font-mono">
               {isTimeTraveling ? (
                 <span className="text-amber-700 dark:text-amber-400">read-only</span>
               ) : isDirty ? (
-                <span className="rounded bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 px-1.5 py-0.5 font-sans font-medium">
+                <span className="rounded-full bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 px-2 py-0.5 font-sans font-medium">
                   Unsaved changes
                 </span>
               ) : (
-                <span className="text-ink-muted dark:text-ink-dark-muted">
-                  L{selectedLine || 1} · clean
-                </span>
+                <span className="text-zinc-500">L{selectedLine || 1} · clean</span>
               )}
             </div>
 
@@ -692,21 +760,20 @@ export default function Workspace() {
                 }
               }}
               placeholder={
-                isTimeTraveling
-                  ? 'Return to latest to commit changes'
-                  : 'Commit message...'
+                isTimeTraveling ? 'Return to latest to commit changes' : 'Commit message...'
               }
               maxLength={200}
-              className="flex-1 min-w-[160px] rounded-md border border-subtle dark:border-subtle-dark bg-surface dark:bg-canvas-dark px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/40 disabled:opacity-60"
+              className="flex-1 min-w-0 rounded-full border border-zinc-200 dark:border-white/[0.12] bg-white dark:bg-[#0B0B0E] px-3.5 py-2 sm:py-1.5 text-base sm:text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:outline-none focus:border-zinc-400 dark:focus:border-white/35 disabled:opacity-60"
             />
 
             <button
               type="submit"
               disabled={isTimeTraveling || savingCommit || !isDirty}
-              className="shrink-0 inline-flex items-center gap-1.5 rounded-md bg-ink text-white dark:bg-ink-dark dark:text-canvas-dark px-3 py-1.5 text-xs font-medium hover:opacity-90 disabled:opacity-50 transition-opacity"
+              className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-zinc-950 text-white dark:bg-white dark:text-black px-3.5 py-2 sm:py-1.5 text-xs font-medium hover:opacity-90 disabled:opacity-40 transition-opacity"
             >
               <Save className="h-3.5 w-3.5" />
-              {savingCommit ? 'Saving...' : 'Save Commit'}
+              <span className="hidden sm:inline">{savingCommit ? 'Saving...' : 'Save Commit'}</span>
+              <span className="sm:hidden">{savingCommit ? '...' : 'Commit'}</span>
             </button>
           </form>
         </section>
@@ -716,44 +783,50 @@ export default function Workspace() {
             mobileView !== 'editor' ? 'flex' : 'hidden'
           } lg:flex flex-col w-full lg:w-[42%] xl:w-[44%] shrink-0 min-h-0`}
         >
-          <div className="no-print hidden lg:flex h-9 shrink-0 items-center border-b border-subtle dark:border-subtle-dark bg-canvas dark:bg-surface-dark px-2 gap-1">
+          <div className="no-print hidden lg:flex h-10 shrink-0 items-center border-b border-zinc-200 dark:border-white/[0.08] bg-zinc-50/70 dark:bg-[#050507] px-3 gap-1">
             <button
               type="button"
               onClick={() => setRightTab('preview')}
-              className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`relative inline-flex items-center gap-1.5 px-3 py-2.5 text-xs font-medium transition-colors ${
                 rightTab === 'preview'
-                  ? 'bg-surface dark:bg-canvas-dark border border-subtle dark:border-subtle-dark text-ink dark:text-ink-dark'
-                  : 'border border-transparent text-ink-muted dark:text-ink-dark-muted hover:text-ink dark:hover:text-ink-dark'
+                  ? 'text-zinc-950 dark:text-white'
+                  : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
               }`}
             >
               <FileText className="h-3.5 w-3.5" />
               ATS Preview
+              {rightTab === 'preview' && (
+                <span className="absolute inset-x-1 bottom-0 h-[1.5px] bg-zinc-950 dark:bg-white rounded-full" />
+              )}
             </button>
 
             <button
               type="button"
               onClick={() => setRightTab('comments')}
-              className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`relative inline-flex items-center gap-1.5 px-3 py-2.5 text-xs font-medium transition-colors ${
                 rightTab === 'comments'
-                  ? 'bg-surface dark:bg-canvas-dark border border-subtle dark:border-subtle-dark text-ink dark:text-ink-dark'
-                  : 'border border-transparent text-ink-muted dark:text-ink-dark-muted hover:text-ink dark:hover:text-ink-dark'
+                  ? 'text-zinc-950 dark:text-white'
+                  : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
               }`}
             >
               <MessageSquare className="h-3.5 w-3.5" />
               Comments
               {openCommentTotal > 0 && (
-                <span className="rounded-full bg-branch-bg dark:bg-branch-dark-bg px-1.5 py-px font-mono text-[10px] text-branch-text dark:text-branch-dark-text">
+                <span className="rounded-full bg-zinc-200 dark:bg-white/[0.12] px-1.5 py-px font-mono text-[10px] text-zinc-900 dark:text-zinc-100">
                   {openCommentTotal}
                 </span>
+              )}
+              {rightTab === 'comments' && (
+                <span className="absolute inset-x-1 bottom-0 h-[1.5px] bg-zinc-950 dark:bg-white rounded-full" />
               )}
             </button>
           </div>
 
           <div className="flex-1 min-h-0 overflow-hidden">
-            <div className={`h-full ${(mobileView === 'preview' && 'block lg:hidden') || ''} ${rightTab === 'preview' ? 'lg:block' : 'lg:hidden'}`}>
+            <div className={`h-full ${mobileView === 'preview' ? 'block' : 'hidden'} ${rightTab === 'preview' ? 'lg:block' : 'lg:hidden'}`}>
               <AtsPreview ref={printRef} content={displayedContent} />
             </div>
-            <div className={`no-print h-full ${(mobileView === 'comments' && 'block lg:hidden') || ''} ${rightTab === 'comments' ? 'lg:block' : 'lg:hidden'}`}>
+            <div className={`no-print h-full ${mobileView === 'comments' ? 'block' : 'hidden'} ${rightTab === 'comments' ? 'lg:block' : 'lg:hidden'}`}>
               <CommentsPanel
                 comments={comments}
                 loading={loadingComments}
@@ -776,11 +849,11 @@ export default function Workspace() {
       {toast && (
         <div
           role="status"
-          className={`no-print fixed bottom-4 right-4 z-50 rounded-lg border px-3.5 py-2.5 text-xs font-medium shadow-lg max-w-sm ${
+          className={`no-print fixed bottom-4 right-4 z-50 rounded-full border px-4 py-2 text-xs font-medium shadow-xl max-w-sm ${
             toast.type === 'error'
               ? 'border-rose-200 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-950 text-rose-800 dark:text-rose-200'
               : toast.type === 'info'
-              ? 'border-subtle dark:border-subtle-dark bg-surface dark:bg-surface-dark text-ink dark:text-ink-dark'
+              ? 'border-zinc-200 dark:border-white/[0.14] bg-white dark:bg-[#111114] text-zinc-900 dark:text-zinc-100'
               : 'border-emerald-200 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200'
           }`}
         >
@@ -790,26 +863,26 @@ export default function Workspace() {
 
       {newBranchOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 dark:bg-black/65 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 dark:bg-black/80 backdrop-blur-sm p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-sm rounded-xl border border-subtle dark:border-subtle-dark bg-surface dark:bg-surface-dark shadow-xl overflow-hidden">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-subtle dark:border-subtle-dark">
-              <h2 className="text-sm font-semibold">Create New Branch</h2>
+          <div className="w-full max-w-sm rounded-2xl border border-zinc-200 dark:border-white/[0.14] bg-white dark:bg-[#0B0B0E] shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-zinc-200 dark:border-white/[0.08]">
+              <h2 className="font-display text-lg text-zinc-950 dark:text-white">Create New Branch</h2>
               <button
                 type="button"
                 onClick={() => setNewBranchOpen(false)}
                 aria-label="Close modal"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-muted hover:bg-canvas dark:hover:bg-canvas-dark"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-100 dark:hover:bg-white/[0.08]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <form onSubmit={handleCreateBranch} className="p-4 space-y-3">
-              <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
+            <form onSubmit={handleCreateBranch} className="p-5 space-y-3.5">
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
                 Forking from{' '}
-                <code className="font-mono font-medium text-branch-text dark:text-branch-dark-text">
+                <code className="font-mono font-medium text-zinc-900 dark:text-zinc-100">
                   {activeBranch?.name}
                 </code>{' '}
                 (O(1) pointer, no duplicated content).
@@ -820,7 +893,7 @@ export default function Workspace() {
               )}
 
               <div>
-                <label htmlFor="new-branch-name" className="block text-xs font-medium text-ink-muted dark:text-ink-dark-muted mb-1">
+                <label htmlFor="new-branch-name" className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">
                   Branch name
                 </label>
                 <input
@@ -832,7 +905,7 @@ export default function Workspace() {
                   value={newBranchName}
                   onChange={(e) => setNewBranchName(e.target.value)}
                   placeholder="sde-backend"
-                  className="w-full rounded-md border border-subtle dark:border-subtle-dark bg-surface dark:bg-canvas-dark px-3 py-1.5 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                  className="w-full rounded-lg border border-zinc-200 dark:border-white/[0.12] bg-white dark:bg-black px-3 py-2 font-mono text-xs text-zinc-950 dark:text-zinc-100 focus:outline-none focus:border-zinc-400 dark:focus:border-white/35"
                 />
               </div>
 
@@ -840,14 +913,14 @@ export default function Workspace() {
                 <button
                   type="button"
                   onClick={() => setNewBranchOpen(false)}
-                  className="rounded-md border border-subtle dark:border-subtle-dark px-3 py-1.5 text-xs font-medium hover:bg-canvas dark:hover:bg-canvas-dark"
+                  className="rounded-full border border-zinc-200 dark:border-white/[0.14] px-3.5 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-white/[0.06]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={creatingBranch}
-                  className="rounded-md bg-ink text-white dark:bg-ink-dark dark:text-canvas-dark px-3 py-1.5 text-xs font-medium hover:opacity-90 disabled:opacity-60"
+                  className="rounded-full bg-zinc-950 text-white dark:bg-white dark:text-black px-4 py-1.5 text-xs font-medium hover:opacity-90 disabled:opacity-60"
                 >
                   {creatingBranch ? 'Creating...' : 'Create branch'}
                 </button>
@@ -865,16 +938,55 @@ export default function Workspace() {
         activeBranch={activeBranch}
       />
 
-      {discardAction && (
+      {restoreConfirmOpen && viewingCommit && activeBranch && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 dark:bg-black/65 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 dark:bg-black/80 backdrop-blur-sm p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-sm rounded-xl border border-subtle dark:border-subtle-dark bg-surface dark:bg-surface-dark shadow-xl p-5 space-y-4">
+          <div className="w-full max-w-sm rounded-2xl border border-zinc-200 dark:border-white/[0.14] bg-white dark:bg-[#0B0B0E] shadow-2xl p-6 space-y-4">
             <div>
-              <h2 className="text-sm font-semibold">Discard unsaved changes?</h2>
-              <p className="mt-1 text-xs text-ink-muted dark:text-ink-dark-muted">
+              <h2 className="font-display text-lg text-zinc-950 dark:text-white">
+                Restore commit <code className="font-mono text-base">{viewingCommit.shortHash}</code>?
+              </h2>
+              <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+                This saves a new commit on <code className="font-mono">{activeBranch.name}</code> with the content from{' '}
+                <span className="font-medium text-zinc-700 dark:text-zinc-200">{viewingCommit.message}</span>. Your existing history stays safe.
+              </p>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={restoringCommit}
+                onClick={() => setRestoreConfirmOpen(false)}
+                className="rounded-full border border-zinc-200 dark:border-white/[0.14] px-3.5 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-white/[0.06] disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={restoringCommit}
+                onClick={handleRestoreCommit}
+                className="inline-flex items-center gap-1.5 rounded-full bg-zinc-950 text-white dark:bg-white dark:text-black px-4 py-1.5 text-xs font-medium hover:opacity-90 disabled:opacity-60"
+              >
+                <RotateCcw className="h-3 w-3" />
+                {restoringCommit ? 'Restoring...' : 'Restore commit'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {discardAction && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 dark:bg-black/80 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-zinc-200 dark:border-white/[0.14] bg-white dark:bg-[#0B0B0E] shadow-2xl p-6 space-y-4">
+            <div>
+              <h2 className="font-display text-lg text-zinc-950 dark:text-white">Discard unsaved changes?</h2>
+              <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
                 You have uncommitted edits on <code className="font-mono">{activeBranch?.name}</code>. Save a commit first or discard them to continue.
               </p>
             </div>
@@ -882,7 +994,7 @@ export default function Workspace() {
               <button
                 type="button"
                 onClick={() => setDiscardAction(null)}
-                className="rounded-md border border-subtle dark:border-subtle-dark px-3 py-1.5 text-xs font-medium hover:bg-canvas dark:hover:bg-canvas-dark"
+                className="rounded-full border border-zinc-200 dark:border-white/[0.14] px-3.5 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-white/[0.06]"
               >
                 Keep editing
               </button>
@@ -894,7 +1006,7 @@ export default function Workspace() {
                   setPendingMergeParent(null);
                   fn();
                 }}
-                className="rounded-md bg-rose-600 text-white px-3 py-1.5 text-xs font-medium hover:bg-rose-700"
+                className="rounded-full bg-rose-600 text-white px-4 py-1.5 text-xs font-medium hover:bg-rose-700"
               >
                 Discard &amp; continue
               </button>

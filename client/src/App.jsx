@@ -21,16 +21,16 @@ class ErrorBoundary extends Component {
   render() {
     if (this.state.hasError) {
       return (
-        <main className="min-h-screen flex items-center justify-center bg-canvas dark:bg-canvas-dark text-ink dark:text-ink-dark px-4">
-          <div className="max-w-md w-full rounded-xl border border-subtle dark:border-subtle-dark bg-surface dark:bg-surface-dark p-6 text-center space-y-3">
-            <h1 className="text-base font-semibold">Something went wrong</h1>
-            <p className="text-sm text-ink-muted dark:text-ink-dark-muted">
+        <main className="min-h-screen flex items-center justify-center bg-canvas dark:bg-black text-ink dark:text-zinc-100 px-4">
+          <div className="max-w-md w-full rounded-2xl border border-zinc-200 dark:border-white/[0.12] bg-white dark:bg-[#0B0B0E] p-7 text-center space-y-3">
+            <h1 className="font-display text-2xl text-zinc-950 dark:text-white">Something went wrong</h1>
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">
               An unexpected error interrupted this screen. Reloading usually resolves it.
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="rounded-md bg-ink text-white dark:bg-ink-dark dark:text-canvas-dark px-4 py-2 text-sm font-medium hover:opacity-90"
+              className="rounded-full bg-zinc-950 text-white dark:bg-white dark:text-black px-5 py-2 text-xs font-medium hover:opacity-90"
             >
               Reload page
             </button>
@@ -48,7 +48,7 @@ function ProtectedRoute({ children }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-canvas dark:bg-canvas-dark text-ink-muted dark:text-ink-dark-muted text-sm">
+      <div className="min-h-screen flex items-center justify-center bg-canvas dark:bg-black text-zinc-500 text-sm">
         Checking session...
       </div>
     );

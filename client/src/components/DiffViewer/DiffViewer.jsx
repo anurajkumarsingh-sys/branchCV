@@ -67,20 +67,17 @@ export default function DiffViewer({ diff = [], viewMode = 'split', changesOnly 
   }, [diff, changesOnly]);
 
   const splitRows = useMemo(() => buildSplitRows(filteredDiff), [filteredDiff]);
-
   const hasChanges = diff.some((d) => d.type !== 'equal');
 
   if (!diff.length) {
     return (
-      <div className="p-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
-        Both selections are empty.
-      </div>
+      <div className="p-10 text-center text-sm text-zinc-500">Both selections are empty.</div>
     );
   }
 
   if (changesOnly && !hasChanges) {
     return (
-      <div className="p-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
+      <div className="p-10 text-center text-sm text-zinc-500">
         No differences found between these two versions.
       </div>
     );
@@ -88,8 +85,8 @@ export default function DiffViewer({ diff = [], viewMode = 'split', changesOnly 
 
   if (viewMode === 'unified') {
     return (
-      <div className="overflow-x-auto font-mono text-[12px] leading-5">
-        <table className="w-full border-collapse table-fixed min-w-[680px]">
+      <div className="overflow-x-auto font-mono text-[11.5px] sm:text-[12px] leading-5 scrollbar-thin">
+        <table className="w-full border-collapse table-fixed min-w-0">
           <tbody>
             {filteredDiff.map((entry, idx) => {
               const rowClass =
@@ -97,21 +94,21 @@ export default function DiffViewer({ diff = [], viewMode = 'split', changesOnly 
                   ? 'diff-add-row text-emerald-950 dark:text-emerald-100'
                   : entry.type === 'delete'
                   ? 'diff-del-row text-rose-950 dark:text-rose-100'
-                  : 'bg-surface dark:bg-canvas-dark text-ink dark:text-ink-dark';
+                  : 'bg-white dark:bg-[#060608] text-zinc-800 dark:text-zinc-300';
               const marker = entry.type === 'insert' ? '+' : entry.type === 'delete' ? '-' : ' ';
 
               return (
-                <tr key={idx} className={rowClass}>
-                  <td className="w-11 px-2 py-0.5 text-right select-none opacity-60 border-r border-subtle/60 dark:border-subtle-dark/60 align-top">
+                <tr key={idx} className={`${rowClass} border-b border-zinc-100 dark:border-white/[0.04] last:border-b-0`}>
+                  <td className="w-8 sm:w-11 px-1 sm:px-2 py-0.5 text-right select-none opacity-45 border-r border-zinc-200/70 dark:border-white/[0.06] align-top">
                     {entry.oldLineNumber ?? ''}
                   </td>
-                  <td className="w-11 px-2 py-0.5 text-right select-none opacity-60 border-r border-subtle/60 dark:border-subtle-dark/60 align-top">
+                  <td className="w-8 sm:w-11 px-1 sm:px-2 py-0.5 text-right select-none opacity-45 border-r border-zinc-200/70 dark:border-white/[0.06] align-top">
                     {entry.newLineNumber ?? ''}
                   </td>
-                  <td className="w-6 px-1.5 py-0.5 text-center select-none opacity-75 align-top">
+                  <td className="w-5 sm:w-6 px-0.5 sm:px-1.5 py-0.5 text-center select-none opacity-70 align-top">
                     {marker}
                   </td>
-                  <td className="px-2 py-0.5 whitespace-pre-wrap break-words align-top">
+                  <td className="px-1.5 sm:px-2 py-0.5 whitespace-pre-wrap break-words align-top">
                     {renderLineContent(entry)}
                   </td>
                 </tr>
@@ -124,46 +121,46 @@ export default function DiffViewer({ diff = [], viewMode = 'split', changesOnly 
   }
 
   return (
-    <div className="overflow-x-auto font-mono text-[12px] leading-5">
+    <div className="overflow-x-auto font-mono text-[12px] leading-5 scrollbar-thin">
       <table className="w-full border-collapse table-fixed min-w-[600px]">
         <tbody>
           {splitRows.map((row, idx) => {
             const leftBg = !row.left
-              ? 'bg-canvas/70 dark:bg-surface-dark/60'
+              ? 'bg-zinc-50/80 dark:bg-[#0A0A0D]'
               : row.left.type === 'delete'
               ? 'diff-del-row text-rose-950 dark:text-rose-100'
-              : 'bg-surface dark:bg-canvas-dark text-ink dark:text-ink-dark';
+              : 'bg-white dark:bg-[#060608] text-zinc-800 dark:text-zinc-300';
             const rightBg = !row.right
-              ? 'bg-canvas/70 dark:bg-surface-dark/60'
+              ? 'bg-zinc-50/80 dark:bg-[#0A0A0D]'
               : row.right.type === 'insert'
               ? 'diff-add-row text-emerald-950 dark:text-emerald-100'
-              : 'bg-surface dark:bg-canvas-dark text-ink dark:text-ink-dark';
+              : 'bg-white dark:bg-[#060608] text-zinc-800 dark:text-zinc-300';
 
             return (
-              <tr key={idx} className="border-b border-subtle/40 dark:border-subtle-dark/40 last:border-b-0">
+              <tr key={idx} className="border-b border-zinc-100 dark:border-white/[0.04] last:border-b-0">
                 <td
-                  className={`w-9 px-1.5 py-0.5 text-right select-none opacity-60 border-r border-subtle/60 dark:border-subtle-dark/60 align-top ${leftBg}`}
+                  className={`w-9 px-1.5 py-0.5 text-right select-none opacity-45 border-r border-zinc-200/70 dark:border-white/[0.06] align-top ${leftBg}`}
                 >
                   {row.left?.oldLineNumber ?? ''}
                 </td>
                 <td
-                  className={`w-5 px-0.5 py-0.5 text-center select-none opacity-75 align-top ${leftBg}`}
+                  className={`w-5 px-0.5 py-0.5 text-center select-none opacity-70 align-top ${leftBg}`}
                 >
                   {row.left?.type === 'delete' ? '-' : ''}
                 </td>
                 <td
-                  className={`w-[calc(50%-28px)] px-2 py-0.5 whitespace-pre-wrap break-words border-r border-subtle dark:border-subtle-dark align-top ${leftBg}`}
+                  className={`w-[calc(50%-28px)] px-2 py-0.5 whitespace-pre-wrap break-words border-r border-zinc-200 dark:border-white/[0.08] align-top ${leftBg}`}
                 >
                   {renderLineContent(row.left)}
                 </td>
 
                 <td
-                  className={`w-9 px-1.5 py-0.5 text-right select-none opacity-60 border-r border-subtle/60 dark:border-subtle-dark/60 align-top ${rightBg}`}
+                  className={`w-9 px-1.5 py-0.5 text-right select-none opacity-45 border-r border-zinc-200/70 dark:border-white/[0.06] align-top ${rightBg}`}
                 >
                   {row.right?.newLineNumber ?? ''}
                 </td>
                 <td
-                  className={`w-5 px-0.5 py-0.5 text-center select-none opacity-75 align-top ${rightBg}`}
+                  className={`w-5 px-0.5 py-0.5 text-center select-none opacity-70 align-top ${rightBg}`}
                 >
                   {row.right?.type === 'insert' ? '+' : ''}
                 </td>

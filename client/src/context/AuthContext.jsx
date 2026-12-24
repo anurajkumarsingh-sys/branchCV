@@ -88,8 +88,12 @@ export function AuthProvider({ children }) {
   );
 
   const loginWithGoogle = useCallback(
-    async (credential) => {
-      const res = await api.post('/auth/google', { credential });
+    async (authPayload) => {
+      const body =
+        typeof authPayload === 'string'
+          ? { credential: authPayload }
+          : { accessToken: authPayload?.accessToken };
+      const res = await api.post('/auth/google', body);
       persistSession(res.data.token, res.data.user);
       return res.data.user;
     },

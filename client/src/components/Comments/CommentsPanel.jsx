@@ -95,8 +95,8 @@ export default function CommentsPanel({
   };
 
   return (
-    <div className="h-full flex flex-col bg-canvas dark:bg-surface-dark">
-      <div className="px-3 py-2 border-b border-subtle dark:border-subtle-dark flex items-center gap-1">
+    <div className="h-full flex flex-col bg-zinc-50/60 dark:bg-[#050507]">
+      <div className="px-3 border-b border-zinc-200 dark:border-white/[0.08] flex items-center gap-1">
         {[
           { id: 'open', label: `Open (${counts.open})` },
           { id: 'resolved', label: `Resolved (${counts.resolved})` },
@@ -106,24 +106,25 @@ export default function CommentsPanel({
             key={tab.id}
             type="button"
             onClick={() => setFilter(tab.id)}
-            className={`px-2 py-1 rounded text-[11px] font-medium transition-colors ${
+            className={`relative px-2.5 py-2.5 text-[11px] font-medium transition-colors ${
               filter === tab.id
-                ? 'bg-surface dark:bg-canvas-dark text-ink dark:text-ink-dark border border-subtle dark:border-subtle-dark'
-                : 'text-ink-muted dark:text-ink-dark-muted hover:text-ink dark:hover:text-ink-dark border border-transparent'
+                ? 'text-zinc-950 dark:text-white'
+                : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
             }`}
           >
             {tab.label}
+            {filter === tab.id && (
+              <span className="absolute inset-x-1 bottom-0 h-[1.5px] bg-zinc-950 dark:bg-white rounded-full" />
+            )}
           </button>
         ))}
       </div>
 
-      <div className="flex-1 overflow-y-auto p-3 space-y-3">
+      <div className="flex-1 overflow-y-auto p-3 space-y-3 scrollbar-thin">
         {loading ? (
-          <p className="text-xs text-ink-muted dark:text-ink-dark-muted py-4 text-center">
-            Loading comments...
-          </p>
+          <p className="text-xs text-zinc-500 py-4 text-center">Loading comments...</p>
         ) : visibleComments.length === 0 ? (
-          <p className="text-xs text-ink-muted dark:text-ink-dark-muted py-6 text-center">
+          <p className="text-xs text-zinc-500 py-6 text-center">
             {filter === 'open'
               ? 'No open comments on this branch.'
               : filter === 'resolved'
@@ -147,21 +148,21 @@ export default function CommentsPanel({
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') onSelectLine?.(comment.lineNumber);
                 }}
-                className={`rounded-lg border p-3 text-left transition-colors cursor-pointer ${
+                className={`rounded-xl border p-3.5 text-left transition-colors cursor-pointer ${
                   isResolved
-                    ? 'border-emerald-200 dark:border-emerald-500/25 bg-emerald-50/40 dark:bg-emerald-500/5'
+                    ? 'border-emerald-200 dark:border-emerald-500/25 bg-emerald-50/40 dark:bg-emerald-500/[0.05]'
                     : selectedLine === comment.lineNumber
-                    ? 'border-branch-border dark:border-branch-dark-border bg-surface dark:bg-canvas-dark'
-                    : 'border-subtle dark:border-subtle-dark bg-surface dark:bg-canvas-dark hover:border-slate-300 dark:hover:border-slate-600'
+                    ? 'border-zinc-400 dark:border-white/[0.26] bg-white dark:bg-[#0D0D11]'
+                    : 'border-zinc-200 dark:border-white/[0.09] bg-white dark:bg-[#0A0A0D] hover:border-zinc-300 dark:hover:border-white/[0.18]'
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                    <span className="rounded border border-branch-border dark:border-branch-dark-border bg-branch-bg dark:bg-branch-dark-bg px-1.5 py-px font-mono font-medium text-branch-text dark:text-branch-dark-text">
+                    <span className="rounded-md border border-zinc-200 dark:border-white/[0.14] bg-zinc-100 dark:bg-white/[0.06] px-1.5 py-px font-mono font-medium text-zinc-800 dark:text-zinc-200">
                       L{comment.lineNumber}
                     </span>
                     {shifted && (
-                      <span className="font-mono text-[10px] text-ink-muted dark:text-ink-dark-muted">
+                      <span className="font-mono text-[10px] text-zinc-500">
                         (was L{comment.originalLineNumber})
                       </span>
                     )}
@@ -170,7 +171,7 @@ export default function CommentsPanel({
                         Outdated
                       </span>
                     )}
-                    <span className="font-semibold text-ink dark:text-ink-dark">
+                    <span className="font-semibold text-zinc-900 dark:text-zinc-100">
                       {comment.authorName}
                     </span>
                   </div>
@@ -183,7 +184,7 @@ export default function CommentsPanel({
                         e.stopPropagation();
                         handleResolve(comment._id);
                       }}
-                      className="inline-flex items-center gap-1 rounded border border-subtle dark:border-subtle-dark px-2 py-0.5 text-[10px] font-medium text-ink dark:text-ink-dark hover:bg-canvas dark:hover:bg-surface-dark disabled:opacity-60"
+                      className="inline-flex items-center gap-1 rounded-full border border-zinc-200 dark:border-white/[0.16] px-2.5 py-0.5 text-[10px] font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/[0.08] disabled:opacity-60"
                     >
                       {isResolved ? (
                         <>
@@ -201,7 +202,7 @@ export default function CommentsPanel({
                 </div>
 
                 {comment.anchorText && (
-                  <p className="mt-2 rounded bg-canvas dark:bg-surface-dark border border-subtle dark:border-subtle-dark px-2 py-1 font-mono text-[10px] text-ink-muted dark:text-ink-dark-muted truncate">
+                  <p className="mt-2 rounded-md bg-zinc-50 dark:bg-black/60 border border-zinc-200/80 dark:border-white/[0.07] px-2 py-1 font-mono text-[10px] text-zinc-500 dark:text-zinc-400 truncate">
                     {comment.anchorText}
                   </p>
                 )}
@@ -209,20 +210,20 @@ export default function CommentsPanel({
                 <p
                   className={`mt-2 text-xs leading-relaxed whitespace-pre-wrap ${
                     isResolved
-                      ? 'text-ink-muted dark:text-ink-dark-muted line-through'
-                      : 'text-ink dark:text-ink-dark'
+                      ? 'text-zinc-400 dark:text-zinc-500 line-through'
+                      : 'text-zinc-700 dark:text-zinc-200'
                   }`}
                 >
                   {comment.body}
                 </p>
 
                 {comment.suggestedText !== null && comment.suggestedText !== undefined && (
-                  <div className="mt-2.5 rounded border border-subtle dark:border-subtle-dark overflow-hidden font-mono text-[10.5px]">
-                    <div className="diff-add-row px-2 py-1 text-emerald-900 dark:text-emerald-200 break-words">
+                  <div className="mt-2.5 rounded-lg border border-zinc-200 dark:border-white/[0.1] overflow-hidden font-mono text-[10.5px]">
+                    <div className="diff-add-row px-2.5 py-1.5 text-emerald-900 dark:text-emerald-200 break-words">
                       + {comment.suggestedText}
                     </div>
                     {canAcceptSuggestion && !isResolved && !comment.isOutdated && (
-                      <div className="px-2 py-1.5 bg-canvas dark:bg-surface-dark border-t border-subtle dark:border-subtle-dark">
+                      <div className="px-2.5 py-1.5 bg-zinc-50 dark:bg-[#08080A] border-t border-zinc-200 dark:border-white/[0.08]">
                         <button
                           type="button"
                           disabled={busy}
@@ -230,7 +231,7 @@ export default function CommentsPanel({
                             e.stopPropagation();
                             handleAccept(comment._id);
                           }}
-                          className="inline-flex items-center gap-1 rounded bg-emerald-600 text-white px-2.5 py-1 text-[10.5px] font-sans font-medium hover:bg-emerald-700 disabled:opacity-60 transition-colors"
+                          className="inline-flex items-center gap-1 rounded-full bg-emerald-600 text-white px-3 py-1 text-[10.5px] font-sans font-medium hover:bg-emerald-500 disabled:opacity-60 transition-colors"
                         >
                           <Sparkles className="h-3 w-3" />
                           {busy ? 'Applying...' : 'Accept Suggestion'}
@@ -248,24 +249,24 @@ export default function CommentsPanel({
       {canAddComment && (
         <form
           onSubmit={handleSubmit}
-          className="border-t border-subtle dark:border-subtle-dark bg-surface dark:bg-canvas-dark p-3 space-y-2"
+          className="border-t border-zinc-200 dark:border-white/[0.08] bg-white dark:bg-[#08080A] p-3 space-y-2"
         >
           <div className="flex items-center justify-between text-[11px]">
-            <span className="inline-flex items-center gap-1.5 font-medium text-ink dark:text-ink-dark">
-              <MessageSquarePlus className="h-3.5 w-3.5 text-branch-text dark:text-branch-dark-text" />
+            <span className="inline-flex items-center gap-1.5 font-medium text-zinc-900 dark:text-zinc-100">
+              <MessageSquarePlus className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
               {selectedLine ? `Comment on line ${selectedLine}` : 'Select a line in the editor'}
             </span>
             <button
               type="button"
               onClick={() => setShowSuggestionInput((prev) => !prev)}
-              className="text-[11px] font-medium text-branch-text dark:text-branch-dark-text hover:underline"
+              className="text-[11px] font-medium text-zinc-700 dark:text-zinc-300 underline underline-offset-2 hover:text-zinc-950 dark:hover:text-white"
             >
               {showSuggestionInput ? 'Remove suggestion' : '+ Suggest edit'}
             </button>
           </div>
 
           {selectedLine && selectedLineText && (
-            <p className="font-mono text-[10px] text-ink-muted dark:text-ink-dark-muted bg-canvas dark:bg-surface-dark border border-subtle dark:border-subtle-dark rounded px-2 py-1 truncate">
+            <p className="font-mono text-[10px] text-zinc-500 dark:text-zinc-400 bg-zinc-50 dark:bg-black/60 border border-zinc-200 dark:border-white/[0.08] rounded-md px-2 py-1 truncate">
               {selectedLineText}
             </p>
           )}
@@ -277,7 +278,7 @@ export default function CommentsPanel({
               onChange={(e) => setAuthorName(e.target.value)}
               placeholder="Your name (e.g. Aman, Senior)"
               maxLength={80}
-              className="w-full rounded-md border border-subtle dark:border-subtle-dark bg-surface dark:bg-surface-dark px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+              className="w-full rounded-lg border border-zinc-200 dark:border-white/[0.12] bg-white dark:bg-[#0B0B0E] px-2.5 py-2 sm:py-1.5 text-base sm:text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-zinc-400 dark:focus:border-white/35"
             />
           )}
 
@@ -286,7 +287,7 @@ export default function CommentsPanel({
             onChange={(e) => setBody(e.target.value)}
             rows={2}
             placeholder="Quantify latency, tighten wording, or flag missing keywords..."
-            className="w-full rounded-md border border-subtle dark:border-subtle-dark bg-surface dark:bg-surface-dark px-2.5 py-1.5 text-xs resize-none focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+            className="w-full rounded-lg border border-zinc-200 dark:border-white/[0.12] bg-white dark:bg-[#0B0B0E] px-2.5 py-2 sm:py-1.5 text-base sm:text-xs text-zinc-900 dark:text-zinc-100 resize-none focus:outline-none focus:border-zinc-400 dark:focus:border-white/35"
           />
 
           {showSuggestionInput && (
@@ -295,7 +296,7 @@ export default function CommentsPanel({
               value={suggestedText}
               onChange={(e) => setSuggestedText(e.target.value)}
               placeholder="Replacement line (1-click apply)"
-              className="w-full rounded-md border border-emerald-300 dark:border-emerald-500/40 bg-emerald-50/40 dark:bg-emerald-500/5 px-2.5 py-1.5 font-mono text-[11px] focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+              className="w-full rounded-lg border border-emerald-300 dark:border-emerald-500/40 bg-emerald-50/40 dark:bg-emerald-500/[0.06] px-2.5 py-2 sm:py-1.5 font-mono text-sm sm:text-[11px] text-zinc-900 dark:text-emerald-100 focus:outline-none focus:border-emerald-500"
             />
           )}
 
@@ -306,7 +307,7 @@ export default function CommentsPanel({
           <button
             type="submit"
             disabled={submitting || !selectedLine}
-            className="w-full rounded-md bg-ink text-white dark:bg-ink-dark dark:text-canvas-dark py-1.5 text-xs font-medium hover:opacity-90 disabled:opacity-50 transition-opacity"
+            className="w-full rounded-full bg-zinc-950 text-white dark:bg-white dark:text-black py-1.5 text-xs font-medium hover:opacity-90 disabled:opacity-50 transition-opacity"
           >
             {submitting ? 'Posting...' : 'Post comment'}
           </button>

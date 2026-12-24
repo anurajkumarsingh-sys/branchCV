@@ -6,33 +6,38 @@ export default {
     extend: {
       colors: {
         canvas: {
-          DEFAULT: '#F8FAFC',
-          dark: '#0D1117',
+          DEFAULT: '#FAFAFA',
+          dark: '#000000',
         },
         surface: {
           DEFAULT: '#FFFFFF',
-          dark: '#161B22',
+          dark: '#0A0A0C',
+        },
+        elevated: {
+          DEFAULT: '#F4F4F5',
+          dark: '#111114',
         },
         subtle: {
-          DEFAULT: '#E2E8F0',
-          dark: '#30363D',
+          DEFAULT: '#E4E4E7',
+          dark: 'rgba(255, 255, 255, 0.1)',
         },
         ink: {
-          DEFAULT: '#0F172A',
-          muted: '#475569',
-          dark: '#E6EDF3',
-          'dark-muted': '#8B949E',
+          DEFAULT: '#09090B',
+          muted: '#52525B',
+          dark: '#FAFAFA',
+          'dark-muted': '#A1A1AA',
         },
         branch: {
-          bg: '#EEF2FF',
-          text: '#4338CA',
-          border: '#C7D2FE',
-          'dark-bg': 'rgba(99, 102, 241, 0.16)',
-          'dark-text': '#A5B4FC',
-          'dark-border': 'rgba(129, 140, 248, 0.32)',
+          bg: '#F4F4F5',
+          text: '#18181B',
+          border: '#D4D4D8',
+          'dark-bg': 'rgba(255, 255, 255, 0.06)',
+          'dark-text': '#E4E4E7',
+          'dark-border': 'rgba(255, 255, 255, 0.16)',
         },
       },
       fontFamily: {
+        display: ['Newsreader', 'Georgia', 'ui-serif', 'serif'],
         sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
         mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },

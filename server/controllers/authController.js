@@ -33,12 +33,14 @@ const loginSchema = z.object({
     .min(1, 'Password is required'),
 });
 
-const googleAuthSchema = z.object({
-  credential: z
-    .string({ error: 'Google credential token is required' })
-    .trim()
-    .min(1, 'Google credential token is required'),
-});
+const googleAuthSchema = z
+  .object({
+    credential: z.string().trim().min(1).optional(),
+    accessToken: z.string().trim().min(1).optional(),
+  })
+  .refine((data) => Boolean(data.credential || data.accessToken), {
+    message: 'Google credential or access token is required',
+  });
 
 function signAuthToken(user) {
   return jwt.sign(
@@ -46,6 +48,35 @@ function signAuthToken(user) {
     getJwtSecret(),
     { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
   );
+}
+
+async function verifyGoogleAccessToken(accessToken, clientId) {
+  const tokenInfoRes = await fetch(
+    `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(accessToken)}`
+  );
+  if (!tokenInfoRes.ok) {
+    throw new Error('Invalid or expired Google access token');
+  }
+  const tokenInfo = await tokenInfoRes.json();
+  const audienceMatches = tokenInfo.aud === clientId || tokenInfo.azp === clientId;
+  if (!audienceMatches) {
+    throw new Error('Google token audience mismatch');
+  }
+
+  const profileRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!profileRes.ok) {
+    throw new Error('Could not fetch Google profile');
+  }
+  const profile = await profileRes.json();
+  return {
+    sub: profile.sub,
+    email: profile.email,
+    email_verified: Boolean(profile.email_verified),
+    name: profile.name,
+    picture: profile.picture || '',
+  };
 }
 
 async function register(req, res, next) {
@@ -104,19 +135,23 @@ async function googleAuth(req, res, next) {
       return res.status(500).json({ error: 'GOOGLE_CLIENT_ID is not configured on the server' });
     }
 
-    const client = new OAuth2Client(clientId);
     let payload;
     try {
-      const ticket = await client.verifyIdToken({
-        idToken: req.body.credential,
-        audience: clientId,
-      });
-      payload = ticket.getPayload();
+      if (req.body.credential) {
+        const client = new OAuth2Client(clientId);
+        const ticket = await client.verifyIdToken({
+          idToken: req.body.credential,
+          audience: clientId,
+        });
+        payload = ticket.getPayload();
+      } else {
+        payload = await verifyGoogleAccessToken(req.body.accessToken, clientId);
+      }
     } catch {
       return res.status(401).json({ error: 'Invalid or expired Google token' });
     }
 
-    if (!payload || !payload.email || !payload.email_verified) {
+    if (!payload || !payload.sub || !payload.email || !payload.email_verified) {
       return res.status(401).json({ error: 'Google account email is not verified' });
     }
 

@@ -117,10 +117,10 @@ const AtsPreview = forwardRef(function AtsPreview({ content }, ref) {
   const hasContent = parsed.name || parsed.contactLines.length > 0 || parsed.sections.length > 0;
 
   return (
-    <div className="ats-preview-scroll h-full overflow-auto bg-canvas dark:bg-surface-dark p-4">
+    <div className="ats-preview-scroll h-full overflow-auto bg-zinc-100/80 dark:bg-[#08080A] p-2.5 sm:p-5 scrollbar-thin">
       <div
         ref={ref}
-        className="ats-sheet mx-auto w-full max-w-[760px] bg-white text-slate-900 border border-slate-200 dark:border-slate-700 shadow-sm px-7 py-6 font-serif leading-[1.35]"
+        className="ats-sheet mx-auto w-full max-w-[760px] bg-white text-slate-900 border border-zinc-200 dark:border-white/10 shadow-lg px-4 py-4 sm:px-7 sm:py-6 font-serif leading-[1.35]"
       >
         {!hasContent ? (
           <p className="text-xs font-sans text-slate-500 text-center py-10">

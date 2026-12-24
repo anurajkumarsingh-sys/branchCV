@@ -31,7 +31,9 @@ export default function CompareView() {
   const [loadingDiff, setLoadingDiff] = useState(false);
   const [diffError, setDiffError] = useState('');
 
-  const [viewMode, setViewMode] = useState('split');
+  const [viewMode, setViewMode] = useState(() =>
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 'unified' : 'split'
+  );
   const [changesOnly, setChangesOnly] = useState(false);
 
   useEffect(() => {
@@ -51,8 +53,7 @@ export default function CompareView() {
         const defaultFrom =
           searchParams.get('from') || fetchedRepo.defaultBranchName || fetchedBranches[0]?.name || '';
         const nonMain = fetchedBranches.find((b) => b.name !== defaultFrom);
-        const defaultTo =
-          searchParams.get('to') || nonMain?.name || defaultFrom;
+        const defaultTo = searchParams.get('to') || nonMain?.name || defaultFrom;
 
         setFromRef(defaultFrom);
         setToRef(defaultTo);
@@ -127,7 +128,7 @@ export default function CompareView() {
 
   if (loadingMeta) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-canvas dark:bg-canvas-dark text-sm text-ink-muted dark:text-ink-dark-muted">
+      <div className="min-h-screen flex items-center justify-center bg-canvas dark:bg-black text-sm text-zinc-500">
         Loading compare view...
       </div>
     );
@@ -135,14 +136,14 @@ export default function CompareView() {
 
   if (metaError || !repo) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-canvas dark:bg-canvas-dark px-4">
-        <div className="max-w-md w-full rounded-lg border border-subtle dark:border-subtle-dark bg-surface dark:bg-surface-dark p-6 space-y-3 text-center">
+      <div className="min-h-screen flex items-center justify-center bg-canvas dark:bg-black px-4">
+        <div className="max-w-md w-full rounded-2xl border border-zinc-200 dark:border-white/[0.12] bg-white dark:bg-[#0B0B0E] p-6 space-y-3 text-center">
           <p className="text-sm font-medium text-rose-700 dark:text-rose-400">
             {metaError || 'Repository not found'}
           </p>
           <Link
             to="/dashboard"
-            className="inline-flex items-center gap-1.5 rounded-md border border-subtle dark:border-subtle-dark px-3 py-1.5 text-sm hover:bg-canvas dark:hover:bg-canvas-dark"
+            className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 dark:border-white/[0.14] px-4 py-1.5 text-sm hover:bg-zinc-100 dark:hover:bg-white/[0.06]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to dashboard
@@ -156,20 +157,20 @@ export default function CompareView() {
   const deletions = compareData?.stats?.deletions ?? 0;
 
   return (
-    <div className="min-h-screen flex flex-col bg-canvas dark:bg-canvas-dark text-ink dark:text-ink-dark">
-      <header className="sticky top-0 z-20 h-12 border-b border-subtle dark:border-subtle-dark bg-surface dark:bg-surface-dark px-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 min-w-0">
+    <div className="min-h-screen flex flex-col bg-canvas dark:bg-black text-ink dark:text-zinc-100">
+      <header className="sticky top-0 z-20 h-14 border-b border-zinc-200 dark:border-white/[0.08] bg-white/90 dark:bg-[#050507]/90 backdrop-blur px-4 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
           <Link
             to={`/repo/${repoId}`}
-            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-ink-muted dark:text-ink-dark-muted hover:text-ink dark:hover:text-ink-dark hover:bg-canvas dark:hover:bg-canvas-dark"
+            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-white/[0.06]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Workspace
           </Link>
-          <span className="text-subtle dark:text-subtle-dark">/</span>
+          <span className="text-zinc-300 dark:text-zinc-700">/</span>
           <div className="inline-flex items-center gap-1.5 min-w-0">
-            <GitCompare className="h-4 w-4 shrink-0 text-branch-text dark:text-branch-dark-text" />
-            <h1 className="text-sm font-semibold truncate">{repo.title}</h1>
+            <GitCompare className="h-4 w-4 shrink-0 text-zinc-500 dark:text-zinc-400" />
+            <h1 className="text-sm font-semibold truncate text-zinc-950 dark:text-white">{repo.title}</h1>
           </div>
         </div>
 
@@ -177,24 +178,22 @@ export default function CompareView() {
           type="button"
           onClick={toggleTheme}
           aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-subtle dark:border-subtle-dark text-ink-muted dark:text-slate-200 hover:bg-canvas dark:hover:bg-canvas-dark"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 dark:border-white/[0.14] text-zinc-600 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-white/[0.08]"
         >
           {isDark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
         </button>
       </header>
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-4">
-        <div className="rounded-lg border border-subtle dark:border-subtle-dark bg-surface dark:bg-surface-dark p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
-            <div className="flex items-center gap-1.5 min-w-[200px] flex-1 sm:flex-none">
-              <span className="text-[11px] font-medium text-ink-muted dark:text-ink-dark-muted shrink-0">
-                Base
-              </span>
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-7 space-y-3 sm:space-y-4">
+        <div className="rounded-xl border border-zinc-200 dark:border-white/[0.1] bg-white dark:bg-[#0A0A0D] p-3 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 sm:gap-2.5 flex-1 min-w-0">
+            <div className="flex items-center gap-2 min-w-0 w-full sm:w-auto">
+              <span className="text-[11px] font-medium text-zinc-500 shrink-0 w-12 sm:w-auto">Base</span>
               <select
                 aria-label="Compare base branch or commit"
                 value={fromRef}
                 onChange={(e) => setFromRef(e.target.value)}
-                className="w-full sm:w-56 rounded-md border border-subtle dark:border-subtle-dark bg-canvas dark:bg-canvas-dark px-2.5 py-1.5 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                className="flex-1 min-w-0 sm:w-56 rounded-lg border border-zinc-200 dark:border-white/[0.12] bg-zinc-50 dark:bg-black px-2.5 py-2 sm:py-1.5 font-mono text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-zinc-400 dark:focus:border-white/35"
               >
                 <optgroup label="Branches">
                   {branches.map((b) => (
@@ -217,20 +216,19 @@ export default function CompareView() {
               type="button"
               onClick={handleSwap}
               title="Swap base and target"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-subtle dark:border-subtle-dark text-ink-muted dark:text-ink-dark-muted hover:text-ink dark:hover:text-ink-dark hover:bg-canvas dark:hover:bg-canvas-dark"
+              aria-label="Swap base and target"
+              className="self-center inline-flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 dark:border-white/[0.12] text-zinc-500 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-white/[0.06]"
             >
-              <ArrowLeftRight className="h-3.5 w-3.5" />
+              <ArrowLeftRight className="h-3.5 w-3.5 rotate-90 sm:rotate-0" />
             </button>
 
-            <div className="flex items-center gap-1.5 min-w-[200px] flex-1 sm:flex-none">
-              <span className="text-[11px] font-medium text-ink-muted dark:text-ink-dark-muted shrink-0">
-                Compare
-              </span>
+            <div className="flex items-center gap-2 min-w-0 w-full sm:w-auto">
+              <span className="text-[11px] font-medium text-zinc-500 shrink-0 w-12 sm:w-auto">Compare</span>
               <select
                 aria-label="Compare target branch or commit"
                 value={toRef}
                 onChange={(e) => setToRef(e.target.value)}
-                className="w-full sm:w-56 rounded-md border border-subtle dark:border-subtle-dark bg-canvas dark:bg-canvas-dark px-2.5 py-1.5 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                className="flex-1 min-w-0 sm:w-56 rounded-lg border border-zinc-200 dark:border-white/[0.12] bg-zinc-50 dark:bg-black px-2.5 py-2 sm:py-1.5 font-mono text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-zinc-400 dark:focus:border-white/35"
               >
                 <optgroup label="Branches">
                   {branches.map((b) => (
@@ -251,24 +249,24 @@ export default function CompareView() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <label className="inline-flex items-center gap-1.5 text-xs text-ink-muted dark:text-ink-dark-muted cursor-pointer select-none">
+            <label className="inline-flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={changesOnly}
                 onChange={(e) => setChangesOnly(e.target.checked)}
-                className="rounded border-subtle accent-indigo-600"
+                className="rounded border-zinc-300 dark:border-white/20 accent-zinc-900 dark:accent-white"
               />
               Changes only
             </label>
 
-            <div className="inline-flex rounded-md border border-subtle dark:border-subtle-dark p-0.5 bg-canvas dark:bg-canvas-dark text-xs font-medium">
+            <div className="inline-flex rounded-full border border-zinc-200 dark:border-white/[0.12] p-0.5 bg-zinc-100 dark:bg-black text-xs font-medium">
               <button
                 type="button"
                 onClick={() => setViewMode('split')}
-                className={`inline-flex items-center gap-1 rounded px-2.5 py-1 transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition-colors ${
                   viewMode === 'split'
-                    ? 'bg-surface dark:bg-surface-dark text-ink dark:text-ink-dark shadow-sm'
-                    : 'text-ink-muted dark:text-ink-dark-muted hover:text-ink dark:hover:text-ink-dark'
+                    ? 'bg-white dark:bg-white text-zinc-950 dark:text-black shadow-sm'
+                    : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
                 }`}
               >
                 <Columns2 className="h-3.5 w-3.5" />
@@ -277,10 +275,10 @@ export default function CompareView() {
               <button
                 type="button"
                 onClick={() => setViewMode('unified')}
-                className={`inline-flex items-center gap-1 rounded px-2.5 py-1 transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition-colors ${
                   viewMode === 'unified'
-                    ? 'bg-surface dark:bg-surface-dark text-ink dark:text-ink-dark shadow-sm'
-                    : 'text-ink-muted dark:text-ink-dark-muted hover:text-ink dark:hover:text-ink-dark'
+                    ? 'bg-white dark:bg-white text-zinc-950 dark:text-black shadow-sm'
+                    : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
                 }`}
               >
                 <Rows3 className="h-3.5 w-3.5" />
@@ -290,22 +288,22 @@ export default function CompareView() {
           </div>
         </div>
 
-        <div className="rounded-lg border border-subtle dark:border-subtle-dark bg-surface dark:bg-canvas-dark overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-subtle dark:border-subtle-dark bg-canvas dark:bg-surface-dark text-xs">
+        <div className="rounded-xl border border-zinc-200 dark:border-white/[0.1] bg-white dark:bg-[#060608] overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-zinc-200 dark:border-white/[0.08] bg-zinc-50 dark:bg-[#0B0B0E] text-xs">
             <div className="flex flex-wrap items-center gap-2 font-mono">
               {compareData?.from && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-subtle dark:border-subtle-dark bg-surface dark:bg-canvas-dark px-2 py-0.5">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 dark:border-white/[0.12] bg-white dark:bg-white/[0.04] px-2.5 py-0.5 text-zinc-700 dark:text-zinc-300">
                   {compareData.from.type === 'branch' && <GitBranch className="h-2.5 w-2.5" />}
                   {compareData.from.name}
-                  <span className="opacity-60">({compareData.from.shortHash})</span>
+                  <span className="opacity-55">({compareData.from.shortHash})</span>
                 </span>
               )}
-              <span className="text-ink-muted dark:text-ink-dark-muted">→</span>
+              <span className="text-zinc-400">→</span>
               {compareData?.to && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-branch-border dark:border-branch-dark-border bg-branch-bg dark:bg-branch-dark-bg px-2 py-0.5 text-branch-text dark:text-branch-dark-text">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 dark:border-white/[0.2] bg-zinc-100 dark:bg-white/[0.08] px-2.5 py-0.5 text-zinc-950 dark:text-white">
                   {compareData.to.type === 'branch' && <GitBranch className="h-2.5 w-2.5" />}
                   {compareData.to.name}
-                  <span className="opacity-70">({compareData.to.shortHash})</span>
+                  <span className="opacity-65">({compareData.to.shortHash})</span>
                 </span>
               )}
             </div>
@@ -327,7 +325,7 @@ export default function CompareView() {
               {diffError}
             </div>
           ) : loadingDiff ? (
-            <div className="p-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
+            <div className="p-10 text-center text-sm text-zinc-500">
               Computing Myers line &amp; word diff...
             </div>
           ) : (
