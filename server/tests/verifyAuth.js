@@ -1,4 +1,4 @@
-process.env.NODE_ENV = 'test';
+const { testUri } = require('./testEnv');
 
 const assert = require('assert');
 const crypto = require('crypto');
@@ -440,15 +440,6 @@ async function runTests(baseUrl, createdEmails, outbox) {
 
 async function main() {
   const createdEmails = [];
-  const testUri = process.env.TEST_MONGO_URI?.trim();
-
-  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 16) {
-    process.env.JWT_SECRET = crypto.randomBytes(32).toString('hex');
-  }
-  if (!process.env.GOOGLE_CLIENT_ID) {
-    process.env.GOOGLE_CLIENT_ID = 'test-google-client-id.apps.googleusercontent.com';
-  }
-
   let restoreStore = null;
   if (testUri) {
     console.log('[MODE: test MongoDB]');

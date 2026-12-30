@@ -1,3 +1,4 @@
+require('./testEnv');
 const assert = require('assert');
 const {
   computeLineDiff,

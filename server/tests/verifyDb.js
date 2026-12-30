@@ -1,4 +1,4 @@
-process.env.NODE_ENV = 'test';
+const { testUri } = require('./testEnv');
 const assert = require('assert');
 const crypto = require('crypto');
 const mongoose = require('mongoose');
@@ -336,8 +336,6 @@ async function runLiveMongoChecks(testUri) {
 
 async function main() {
   await runSchemaAndIndexChecks();
-
-  const testUri = process.env.TEST_MONGO_URI?.trim();
 
   if (!testUri) {
     console.log('SKIP MongoDB integration checks: TEST_MONGO_URI is unset.');
