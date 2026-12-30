@@ -142,6 +142,13 @@ async function runTests(baseUrl, createdEmails) {
   assert.strictEqual(missingReg.body.error, 'Name is required');
   console.log('PASS POST /api/auth/register rejects missing fields with clean Zod v4 message (400)');
 
+  const { registerSchema } = require('../controllers/authController');
+  const account = { name: 'Rohan Sharma', email };
+  const boundary = '\u00e9'.repeat(36);
+  assert.ok(registerSchema.safeParse({ ...account, password: boundary }).success);
+  assert.ok(!registerSchema.safeParse({ ...account, password: boundary + 'a' }).success);
+  console.log('PASS registration enforces 72 UTF-8 bytes, including multibyte passwords');
+
   const reg = await req('/api/auth/register', {
     method: 'POST',
     body: { name: 'Rohan Sharma', email: email.toUpperCase(), password },
@@ -239,6 +246,14 @@ async function runTests(baseUrl, createdEmails) {
     assert.strictEqual(gNew.body.user.email, googleEmail);
     console.log('PASS POST /api/auth/google creates new user and returns JWT (200)');
 
+    const returning = await req('/api/auth/google', {
+      method: 'POST',
+      body: { credential: 'valid-new-google-token' },
+    });
+    assert.strictEqual(returning.status, 200);
+    assert.strictEqual(returning.body.user._id, gNew.body.user._id);
+    console.log('PASS Google sign-in reuses the account with the same Google ID');
+
     const gPwLogin = await req('/api/auth/login', {
       method: 'POST',
       body: { email: googleEmail, password: 'any-password' },
@@ -260,9 +275,11 @@ async function runTests(baseUrl, createdEmails) {
       method: 'POST',
       body: { credential: 'valid-link-token' },
     });
-    assert.strictEqual(gLink.status, 200);
-    assert.strictEqual(gLink.body.user.googleId, `google_link_${tag}`);
-    console.log('PASS POST /api/auth/google links existing email account (200)');
+    assert.strictEqual(gLink.status, 409);
+    assert.ok(!gLink.body.token);
+    const original = await User.findOne({ email });
+    assert.ok(!original.googleId);
+    console.log('PASS Google email match cannot silently link a password account');
 
     const originalFetch = global.fetch;
     try {

@@ -19,7 +19,9 @@ const registerSchema = z.object({
   password: z
     .string({ error: 'Password is required' })
     .min(8, 'Password must be at least 8 characters')
-    .max(128, 'Password must be at most 128 characters'),
+    .refine((value) => Buffer.byteLength(value, 'utf8') <= 72, {
+      message: 'Password must be at most 72 UTF-8 bytes',
+    }),
 });
 
 const loginSchema = z.object({
@@ -73,7 +75,7 @@ async function verifyGoogleAccessToken(accessToken, clientId) {
   return {
     sub: profile.sub,
     email: profile.email,
-    email_verified: Boolean(profile.email_verified),
+    email_verified: profile.email_verified === true,
     name: profile.name,
     picture: profile.picture || '',
   };
@@ -151,7 +153,7 @@ async function googleAuth(req, res, next) {
       return res.status(401).json({ error: 'Invalid or expired Google token' });
     }
 
-    if (!payload || !payload.sub || !payload.email || !payload.email_verified) {
+    if (!payload || !payload.sub || !payload.email || payload.email_verified !== true) {
       return res.status(401).json({ error: 'Google account email is not verified' });
     }
 
@@ -159,21 +161,16 @@ async function googleAuth(req, res, next) {
     let user = await User.findOne({ googleId: payload.sub });
 
     if (!user) {
-      user = await User.findOne({ email });
-      if (user) {
-        user.googleId = payload.sub;
-        if (!user.avatar && payload.picture) {
-          user.avatar = payload.picture;
-        }
-        await user.save();
-      } else {
-        user = await User.create({
-          name: payload.name || email.split('@')[0],
-          email,
-          googleId: payload.sub,
-          avatar: payload.picture || '',
-        });
+      // An email match alone doesn't prove ownership of the existing account.
+      if (await User.findOne({ email })) {
+        return res.status(409).json({ error: 'Email already registered. Use your original sign-in method.' });
       }
+      user = await User.create({
+        name: payload.name || email.split('@')[0],
+        email,
+        googleId: payload.sub,
+        avatar: payload.picture || '',
+      });
     }
 
     const token = signAuthToken(user);

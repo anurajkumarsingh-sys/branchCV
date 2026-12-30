@@ -4,6 +4,9 @@ if (process.env.NODE_ENV !== 'test') {
 }
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
+const { rateLimit } = require('express-rate-limit');
+const { getJwtSecret } = require('./middlewares/authMiddleware');
 const mongoose = require('mongoose');
 const { connectDB } = require('./config/db');
 const authRoutes = require('./routes/authRoutes');
@@ -24,6 +27,9 @@ const DB_STATES = {
 
 const allowedOrigin = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/+$/, '');
 
+// Only trust the nearest proxy when deployed behind Render.
+if (process.env.RENDER === 'true') app.set('trust proxy', 1);
+app.use(helmet());
 app.use(
   cors({
     origin(origin, callback) {
@@ -38,6 +44,19 @@ app.use(
   })
 );
 
+function perMinute(limit) {
+  return rateLimit({
+    windowMs: 60_000,
+    limit,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { error: 'Too many requests. Please try again shortly.' },
+  });
+}
+
+app.use('/api/auth', perMinute(30));
+app.get('/api/share/:token', perMinute(60));
+app.post('/api/repos/:repoId/branches/:branchId/comments', perMinute(30));
 app.use(express.json({ limit: '1mb' }));
 
 app.get('/api/health', (req, res) => {
@@ -56,7 +75,7 @@ app.use('/api', commentRoutes);
 app.use('/api', shareRoutes);
 
 app.use((req, res) => {
-  res.status(404).json({ error: `Route not found: ${req.method} ${req.originalUrl}` });
+  res.status(404).json({ error: 'Route not found' });
 });
 
 app.use((err, req, res, next) => {
@@ -64,17 +83,17 @@ app.use((err, req, res, next) => {
     return res.status(400).json({ error: 'Invalid JSON payload' });
   }
   const statusCode = err.statusCode || 500;
-  const message = statusCode >= 500 && process.env.NODE_ENV === 'production'
-    ? 'Internal server error'
-    : err.message || 'Internal server error';
+  const message = statusCode >= 500 ? 'Internal server error' : err.message;
   if (statusCode >= 500) {
-    console.error(`[server error] ${req.method} ${req.originalUrl}:`, err.stack || err.message);
+    // Route patterns omit share tokens and query strings.
+    console.error('[server error]', req.method, req.route?.path || 'unknown route', statusCode, err.name);
   }
   res.status(statusCode).json({ error: message });
 });
 
 async function startServer() {
   try {
+    getJwtSecret();
     await connectDB();
     app.listen(PORT, () => {
       console.log(`BranchCV API listening on port ${PORT} (origin: ${allowedOrigin})`);

@@ -3,8 +3,9 @@ const User = require('../models/User');
 
 function getJwtSecret() {
   const secret = process.env.JWT_SECRET;
-  if (!secret || secret.length < 16) {
-    const err = new Error('JWT_SECRET is missing or too short (set at least 16 chars in server/.env)');
+  const minLength = process.env.NODE_ENV === 'test' ? 16 : 32;
+  if (!secret || secret.trim().length < minLength || secret.startsWith('replace_with_')) {
+    const err = new Error(`JWT_SECRET must contain at least ${minLength} characters. Set a random value.`);
     err.statusCode = 500;
     throw err;
   }
