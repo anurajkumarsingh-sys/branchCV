@@ -1,3 +1,14 @@
+// Each depth stores 2d + 1 Int32 values. Stop at ~4 MiB of trace per diff.
+const MAX_TRACE_DEPTH = 1024;
+
+function checkResumeSize(text) {
+  if (Buffer.byteLength(text) > 100 * 1024 || splitLines(text).length > 3000) {
+    const err = new Error('Resume must be at most 100 KiB and 3,000 lines');
+    err.statusCode = 413;
+    throw err;
+  }
+}
+
 function splitLines(text) {
   if (typeof text !== 'string' || text === '') return [];
   return text.split('\n');
@@ -13,7 +24,7 @@ function tokenizeWords(line) {
   return line.match(/\s+|[A-Za-z0-9_]+|[^A-Za-z0-9_\s]+/g) || [];
 }
 
-// Myers O((N+M)D) shortest edit script over arbitrary string token arrays.
+// Myers shortest edit script for edits within the trace budget.
 function myersDiff(a, b) {
   const n = a.length;
   const m = b.length;
@@ -27,6 +38,12 @@ function myersDiff(a, b) {
   const trace = [];
 
   for (let d = 0; d <= max; d++) {
+    if (d >= MAX_TRACE_DEPTH) {
+      // Replace the remaining middle wholesale. The delta stays lossless.
+      return a.map((_, oldIdx) => ({ type: 'delete', oldIdx }))
+        .concat(b.map((_, newIdx) => ({ type: 'insert', newIdx })));
+    }
+
     for (let k = -d; k <= d; k += 2) {
       const idx = max + k;
       let x;
@@ -299,6 +316,7 @@ function applyDelta(baseText, delta) {
 }
 
 module.exports = {
+  checkResumeSize,
   splitLines,
   joinLines,
   diffSequence,

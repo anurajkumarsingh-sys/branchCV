@@ -56,28 +56,34 @@ async function loadBranch(repoId, branchId) {
   return branch;
 }
 
+// Forks inherit the source history. A commit's branchId alone cannot establish ancestry.
+async function getBranchHistory(branch) {
+  const allMeta = await Commit.find({ repoId: branch.repoId })
+    .select('-snapshotContent -delta')
+    .lean();
+  const byId = new Map(allMeta.map((c) => [c._id.toString(), c]));
+
+  const history = [];
+  const visited = new Set();
+  let cursor = branch.headCommitId ? branch.headCommitId.toString() : null;
+
+  while (cursor && !visited.has(cursor)) {
+    visited.add(cursor);
+    const commit = byId.get(cursor);
+    if (!commit) break;
+    history.push(serializeCommitMeta(commit));
+    cursor = commit.parentId ? commit.parentId.toString() : null;
+  }
+
+  return history;
+}
+
 async function listBranchCommits(req, res, next) {
   try {
     const repo = await loadOwnedRepo(req.params.repoId, req.user._id);
     const branch = await loadBranch(repo._id, req.params.branchId);
 
-    const allMeta = await Commit.find({ repoId: repo._id })
-      .select('-snapshotContent -delta')
-      .lean();
-    const byId = new Map(allMeta.map((c) => [c._id.toString(), c]));
-
-    const history = [];
-    const visited = new Set();
-    let cursor = branch.headCommitId ? branch.headCommitId.toString() : null;
-
-    while (cursor && !visited.has(cursor)) {
-      visited.add(cursor);
-      const commit = byId.get(cursor);
-      if (!commit) break;
-      history.push(serializeCommitMeta(commit));
-      cursor = commit.parentId ? commit.parentId.toString() : null;
-    }
-
+    const history = await getBranchHistory(branch);
     return res.status(200).json({ branch, commits: history });
   } catch (err) {
     next(err);
@@ -127,11 +133,17 @@ async function createCommit(req, res, next) {
       if (!mongoose.isValidObjectId(secondParentId)) {
         return res.status(400).json({ error: 'Invalid secondParentId' });
       }
-      const sp = await Commit.findOne({ _id: secondParentId, repoId: repo._id }).select('_id').lean();
-      if (!sp) {
-        return res.status(404).json({ error: 'secondParentId commit not found in this repo' });
+      if (!branch.parentBranchName) {
+        return res.status(400).json({ error: 'This branch has no parent to merge from' });
       }
-      validSecondParent = sp._id;
+      const parent = await Branch.findOne({ repoId: repo._id, name: branch.parentBranchName });
+      if (!parent?.headCommitId || !parent.headCommitId.equals(secondParentId)) {
+        return res.status(409).json({ error: 'Merge must use the current parent head. Sync again.' });
+      }
+      if (parent.headCommitId.equals(branch.baseCommitId)) {
+        return res.status(409).json({ error: 'Parent changes are already merged' });
+      }
+      validSecondParent = parent.headCommitId;
     }
 
     let parentCommit = null;
@@ -293,6 +305,7 @@ module.exports = {
   syncParentSchema,
   serializeCommitMeta,
   loadBranch,
+  getBranchHistory,
   listBranchCommits,
   getCommit,
   createCommit,

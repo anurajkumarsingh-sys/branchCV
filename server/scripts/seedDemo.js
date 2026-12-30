@@ -105,6 +105,9 @@ async function seedCommit({ repoId, branch, parent, nextContent, message, author
 }
 
 async function runSeed() {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Demo seeding is disabled in production');
+  }
   await connectDB();
 
   const existingUser = await User.findOne({ email: DEMO_EMAIL });
@@ -298,10 +301,9 @@ async function runSeed() {
 
   console.log('Seeded BranchCV demo account successfully:');
   console.log(`  Email:       ${DEMO_EMAIL}`);
-  console.log(`  Password:    ${DEMO_PASSWORD}`);
   console.log(`  Repo:        ${repo.title} (${repo._id})`);
   console.log(`  Branches:    main (6 commits, 2 SNAP), sde-backend (syncable from main), analyst-role`);
-  console.log(`  Review link: /share/${token}`);
+  console.log('  Reviewer link available in Share for Review.');
 
   await disconnectDB();
 }

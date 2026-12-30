@@ -11,6 +11,7 @@ const {
 } = require('../services/versionService');
 const {
   computeLineDiff,
+  checkResumeSize,
   attachWordDiffs,
   computeDiffStats,
 } = require('../services/diffEngine');
@@ -144,6 +145,7 @@ async function createRepo(req, res, next) {
     const starterContent = typeof initialContent === 'string'
       ? initialContent
       : STARTER_RESUME_TEMPLATE;
+    checkResumeSize(starterContent);
 
     const repo = await ResumeRepo.create({
       ownerId: req.user._id,
@@ -326,6 +328,8 @@ async function compareRefs(req, res, next) {
       reconstructCommitContent(toRef.commitId),
     ]);
 
+    checkResumeSize(fromContent);
+    checkResumeSize(toContent);
     const lineDiff = computeLineDiff(fromContent, toContent);
     const diff = attachWordDiffs(lineDiff);
     const stats = computeDiffStats(lineDiff);

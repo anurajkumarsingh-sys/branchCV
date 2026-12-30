@@ -1,11 +1,11 @@
-const path = require('path');
-require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
+const { testUri } = require('./testEnv');
 
 const assert = require('assert');
 const crypto = require('crypto');
-const mongoose = require('mongoose');
+const { createCollectionStub } = require('./collectionStub');
 const { connectDB, disconnectDB } = require('../config/db');
 const User = require('../models/User');
+const { signAuthToken } = require('../controllers/authController');
 const ResumeRepo = require('../models/ResumeRepo');
 const Branch = require('../models/Branch');
 const Commit = require('../models/Commit');
@@ -13,201 +13,11 @@ const Comment = require('../models/Comment');
 const ShareLink = require('../models/ShareLink');
 const app = require('../index');
 
-function createCollectionStub(Model, uniqueKeys = []) {
-  const store = new Map();
-  const originals = {
-    create: Model.create,
-    find: Model.find,
-    findOne: Model.findOne,
-    findById: Model.findById,
-    findOneAndUpdate: Model.findOneAndUpdate,
-    updateOne: Model.updateOne,
-    deleteOne: Model.deleteOne,
-    deleteMany: Model.deleteMany,
-  };
-
-  function matches(doc, filter = {}) {
-    return Object.entries(filter).every(([key, cond]) => {
-      const val = doc[key];
-      if (cond && typeof cond === 'object' && !(cond instanceof mongoose.Types.ObjectId) && !(cond instanceof Date)) {
-        if ('$in' in cond) {
-          return cond.$in.some((item) => String(item) === String(val));
-        }
-      }
-      if (cond === null) return val === null || val === undefined;
-      if (val === null || val === undefined) return false;
-      return String(val) === String(cond);
-    });
-  }
-
-  function applySelect(obj, selectStr) {
-    if (!selectStr) return obj;
-    const copy = { ...obj };
-    const tokens = selectStr.trim().split(/\s+/);
-    const excludeMode = tokens.every((t) => t.startsWith('-'));
-    if (excludeMode) {
-      for (const t of tokens) delete copy[t.slice(1)];
-      return copy;
-    }
-    const picked = { _id: obj._id };
-    for (const t of tokens) {
-      const field = t.startsWith('+') ? t.slice(1) : t;
-      if (field in obj) picked[field] = obj[field];
-    }
-    return picked;
-  }
-
-  function wrapDoc(raw, selectStr = null) {
-    const projected = applySelect(raw, selectStr);
-    const doc = {
-      ...projected,
-      async save() {
-        const stored = store.get(String(this._id));
-        if (stored) {
-          for (const [k, v] of Object.entries(this)) {
-            if (typeof v !== 'function' && k !== 'save' && k !== 'toJSON') {
-              stored[k] = v;
-            }
-          }
-        }
-        return this;
-      },
-      toJSON() {
-        const out = {};
-        for (const [k, v] of Object.entries(this)) {
-          if (typeof v !== 'function' && k !== 'passwordHash' && k !== '__v') {
-            out[k] = v;
-          }
-        }
-        return out;
-      },
-    };
-    return doc;
-  }
-
-  function makeQuery(execFn, isArray = false) {
-    let selectStr = null;
-    let sortSpec = null;
-    const q = {
-      select(s) {
-        selectStr = s;
-        return q;
-      },
-      sort(s) {
-        sortSpec = s;
-        return q;
-      },
-      lean() {
-        return q;
-      },
-      then(resolve, reject) {
-        try {
-          let result = execFn();
-          if (isArray) {
-            if (sortSpec) {
-              const [[field, dir]] = Object.entries(sortSpec);
-              result = [...result].sort((a, b) => {
-                const av = a[field] instanceof Date ? a[field].getTime() : a[field];
-                const bv = b[field] instanceof Date ? b[field].getTime() : b[field];
-                return dir < 0 ? (bv > av ? 1 : bv < av ? -1 : 0) : (av > bv ? 1 : av < bv ? -1 : 0);
-              });
-            }
-            return Promise.resolve(result.map((r) => wrapDoc(r, selectStr))).then(resolve, reject);
-          }
-          if (!result) return Promise.resolve(null).then(resolve, reject);
-          return Promise.resolve(wrapDoc(result, selectStr)).then(resolve, reject);
-        } catch (err) {
-          return Promise.reject(err).then(resolve, reject);
-        }
-      },
-    };
-    return q;
-  }
-
-  Model.create = async (data) => {
-    for (const keyFields of uniqueKeys) {
-      for (const existing of store.values()) {
-        if (keyFields.every((f) => data[f] !== undefined && String(existing[f]) === String(data[f]))) {
-          const err = new Error(`E11000 duplicate key on ${keyFields.join(',')}`);
-          err.code = 11000;
-          throw err;
-        }
-      }
-    }
-    const now = new Date();
-    const raw = {
-      _id: new mongoose.Types.ObjectId(),
-      createdAt: now,
-      updatedAt: now,
-      ...data,
-    };
-    if (Model.modelName === 'ResumeRepo') raw.defaultBranchName = raw.defaultBranchName || 'main';
-    if (Model.modelName === 'Branch') {
-      raw.headCommitId = raw.headCommitId ?? null;
-      raw.parentBranchName = raw.parentBranchName ?? null;
-      raw.baseCommitId = raw.baseCommitId ?? null;
-    }
-    store.set(String(raw._id), raw);
-    return wrapDoc(raw);
-  };
-
-  Model.find = (filter) => makeQuery(() => Array.from(store.values()).filter((d) => matches(d, filter)), true);
-  Model.findOne = (filter) => makeQuery(() => Array.from(store.values()).find((d) => matches(d, filter)) || null);
-  Model.findById = (id) => makeQuery(() => store.get(String(id)) || null);
-
-  Model.findOneAndUpdate = async (filter, update) => {
-    const found = Array.from(store.values()).find((d) => matches(d, filter));
-    if (!found) return null;
-    if (update.$set) Object.assign(found, update.$set);
-    found.updatedAt = new Date();
-    return wrapDoc(found);
-  };
-
-  Model.updateOne = async (filter, update) => {
-    const found = Array.from(store.values()).find((d) => matches(d, filter));
-    if (!found) return { modifiedCount: 0 };
-    if (update.$set) Object.assign(found, update.$set);
-    return { modifiedCount: 1 };
-  };
-
-  Model.deleteOne = async (filter) => {
-    const found = Array.from(store.values()).find((d) => matches(d, filter));
-    if (!found) return { deletedCount: 0 };
-    store.delete(String(found._id));
-    return { deletedCount: 1 };
-  };
-
-  Model.deleteMany = async (filter) => {
-    let count = 0;
-    for (const [id, d] of store.entries()) {
-      if (matches(d, filter)) {
-        store.delete(id);
-        count++;
-      }
-    }
-    return { deletedCount: count };
-  };
-
-  return {
-    store,
-    restore() {
-      Object.assign(Model, originals);
-    },
-  };
-}
-
 async function main() {
-  const uri = process.env.MONGO_URI || '';
-  const hasRealUri = uri && !uri.includes('<username>') && !uri.includes('<password>');
-
-  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 16) {
-    process.env.JWT_SECRET = crypto.randomBytes(32).toString('hex');
-  }
-
   const stubs = [];
-  if (hasRealUri) {
-    console.log('[MODE: live MongoDB Atlas]');
-    await connectDB();
+  if (testUri) {
+    console.log('[MODE: test MongoDB]');
+    await connectDB(testUri);
     await Promise.all([
       User.syncIndexes(),
       ResumeRepo.syncIndexes(),
@@ -217,7 +27,7 @@ async function main() {
       ShareLink.syncIndexes(),
     ]);
   } else {
-    console.log('[MODE: local in-memory Mongoose stubs — server/.env MONGO_URI not configured yet]');
+    console.log('[MODE: local in-memory Mongoose stubs — TEST_MONGO_URI unset]');
     stubs.push(createCollectionStub(User, [['email']]));
     stubs.push(createCollectionStub(ResumeRepo));
     stubs.push(createCollectionStub(Branch, [['repoId', 'name']]));
@@ -249,21 +59,12 @@ async function main() {
     assert.strictEqual(noAuth.status, 401);
     console.log('PASS /api/repos requires JWT (401)');
 
-    const regA = await req('/api/auth/register', {
-      method: 'POST',
-      body: { name: 'Ananya Verma', email: `ananya.${tag}@nit.edu`, password: 'Password@123' },
-    });
-    assert.strictEqual(regA.status, 201);
-    const tokenA = regA.body.token;
-    cleanup.userIds.push(regA.body.user._id);
-
-    const regB = await req('/api/auth/register', {
-      method: 'POST',
-      body: { name: 'Other User', email: `other.${tag}@nit.edu`, password: 'Password@123' },
-    });
-    assert.strictEqual(regB.status, 201);
-    const tokenB = regB.body.token;
-    cleanup.userIds.push(regB.body.user._id);
+    const owner = await User.create({ name: 'Ananya Verma', email: `ananya.${tag}@nit.edu` });
+    cleanup.userIds.push(owner._id);
+    const other = await User.create({ name: 'Other User', email: `other.${tag}@nit.edu` });
+    cleanup.userIds.push(other._id);
+    const tokenA = signAuthToken(owner);
+    const tokenB = signAuthToken(other);
 
     const created = await req('/api/repos', {
       method: 'POST',
@@ -281,6 +82,18 @@ async function main() {
     assert.strictEqual(created.body.initialCommit.isSnapshot, true);
     assert.strictEqual(created.body.branch.name, 'main');
     console.log('PASS POST /api/repos creates repo + main + root snapshot commit (depth 0)');
+
+    const oversized = await req('/api/repos', {
+      method: 'POST', token: tokenA,
+      body: { title: 'Oversized', initialContent: 'x'.repeat(100 * 1024 + 1) },
+    });
+    assert.strictEqual(oversized.status, 413);
+    const manyLines = await req(`/api/repos/${repoId}/branches/${mainBranchId}/commits`, {
+      method: 'POST', token: tokenA,
+      body: { message: 'Too many lines', content: 'x\n'.repeat(3000) },
+    });
+    assert.strictEqual(manyLines.status, 413);
+    console.log('PASS oversized resumes and commits are rejected before writes');
 
     const list = await req('/api/repos', { token: tokenA });
     assert.strictEqual(list.status, 200);
@@ -330,6 +143,7 @@ async function main() {
       },
     });
     assert.strictEqual(stale.status, 409);
+    assert.strictEqual(stale.body.currentHeadCommitId, mainHeadId);
     console.log('PASS optimistic concurrency rejects stale expectedHeadCommitId (409)');
 
     const historyRes = await req(`/api/repos/${repoId}/branches/${mainBranchId}/commits`, {
@@ -482,6 +296,13 @@ async function main() {
     console.log('PASS conflicting sync-parent returns markers without mutating branch head');
 
     const resolvedContent = getMerged.body.content.replace('CGPA: 8.8/10', 'CGPA: 8.9/10');
+    const wrongParent = await req(`/api/repos/${repoId}/branches/${sdeBranchId}/commits`, {
+      method: 'POST', token: tokenA,
+      body: { content: resolvedContent, message: 'Invalid merge', secondParentId: sdeHeadId },
+    });
+    assert.strictEqual(wrongParent.status, 409);
+    console.log('PASS merge rejects a same-repo commit that is not the parent head');
+
     const resolvedCommit = await req(`/api/repos/${repoId}/branches/${sdeBranchId}/commits`, {
       method: 'POST',
       token: tokenA,
@@ -496,9 +317,36 @@ async function main() {
     assert.strictEqual(resolvedCommit.body.branch.baseCommitId, mainHeadId);
     console.log('PASS committing resolved conflict advances baseCommitId and records secondParentId');
 
-    const forbidden = await req(`/api/repos/${repoId}`, { token: tokenB });
-    assert.strictEqual(forbidden.status, 403);
-    console.log('PASS ownership check rejects another user (403)');
+    const repoPath = `/api/repos/${repoId}`;
+    const childPath = `${repoPath}/branches/${sdeBranchId}`;
+    for (const [method, route] of [
+      ['GET', repoPath],
+      ['GET', `/api/commits/${mainHeadId}`],
+      ['GET', `${childPath}/commits`],
+      ['GET', `${repoPath}/compare?from=main&to=sde-backend`],
+      ['POST', `${childPath}/sync-parent`],
+      ['DELETE', repoPath],
+    ]) {
+      const forbidden = await req(route, { method, token: tokenB, body: method === 'POST' ? {} : undefined });
+      assert.strictEqual(forbidden.status, 403, `${method} ${route}`);
+      assert.ok(!('content' in forbidden.body));
+    }
+    console.log('PASS non-owner cannot read repo or commits, compare, sync or delete the repo');
+
+    const write = (label) => req(`${repoPath}/branches/${mainBranchId}/commits`, {
+      method: 'POST', token: tokenA,
+      body: { expectedHeadCommitId: mainHeadId, message: label, content: `# ${label}` },
+    });
+    const writes = await Promise.all([write('First update'), write('Second update')]);
+    const [winner, loser] = writes.sort((a, b) => a.status - b.status);
+    assert.strictEqual(winner.status, 201);
+    assert.strictEqual(loser.status, 409);
+    const winnerId = winner.body.commit._id;
+    assert.strictEqual(loser.body.currentHeadCommitId, winnerId);
+    assert.strictEqual(String((await Branch.findById(mainBranchId)).headCommitId), winnerId);
+    const children = await Commit.find({ branchId: mainBranchId, parentId: mainHeadId }).lean();
+    assert.deepStrictEqual(children.map((c) => String(c._id)), [winnerId]);
+    console.log('PASS concurrent commits from one head leave one winner and no orphan');
 
     const del = await req(`/api/repos/${repoId}`, { method: 'DELETE', token: tokenA });
     assert.strictEqual(del.status, 200);
@@ -511,7 +359,7 @@ async function main() {
     console.log('PASS DELETE /api/repos/:repoId cascade-cleans branches and commits');
   } finally {
     server.close();
-    if (hasRealUri) {
+    if (testUri) {
       if (cleanup.repoIds.length) {
         await Promise.all([
           ShareLink.deleteMany({ repoId: { $in: cleanup.repoIds } }),
@@ -525,7 +373,7 @@ async function main() {
         await User.deleteMany({ _id: { $in: cleanup.userIds } });
       }
       await disconnectDB();
-      console.log('PASS live Atlas test data cleaned up');
+      console.log('PASS MongoDB integration test data cleaned up');
     } else {
       stubs.forEach((s) => s.restore());
     }

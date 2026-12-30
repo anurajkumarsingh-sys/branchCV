@@ -1,10 +1,10 @@
-const path = require('path');
-require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
+const { testUri } = require('./testEnv');
 const assert = require('assert');
 const crypto = require('crypto');
 const mongoose = require('mongoose');
 const { connectDB, disconnectDB } = require('../config/db');
 const User = require('../models/User');
+const PendingSignup = require('../models/PendingSignup');
 const ResumeRepo = require('../models/ResumeRepo');
 const Branch = require('../models/Branch');
 const Commit = require('../models/Commit');
@@ -63,6 +63,21 @@ async function runSchemaAndIndexChecks() {
   await expectValidationError(new User({ name: 'No Email', email: 'bad-email' }), 'email');
   assert.ok(hasIndex(User.schema, { googleId: 1 }, { unique: true, partialFilterExpression: { googleId: { $type: 'string' } } }));
   console.log('PASS User schema, transform, and partial unique googleId index');
+
+  const pending = new PendingSignup({
+    name: 'Test Signup',
+    email: ' Test@Example.test ',
+    passwordHash: 'hashed',
+    otpHash: 'a'.repeat(64),
+    resendAvailableAt: new Date(Date.now() + 60_000),
+    expiresAt: new Date(Date.now() + 600_000),
+  });
+  await pending.validate();
+  assert.strictEqual(pending.email, 'test@example.test');
+  assert.strictEqual(pending.attempts, 0);
+  assert.ok(hasIndex(PendingSignup.schema, { email: 1 }, { unique: true }));
+  assert.ok(hasIndex(PendingSignup.schema, { expiresAt: 1 }, { expireAfterSeconds: 0 }));
+  console.log('PASS pending signup normalizes email and declares unique and TTL indexes');
 
   const validRepo = new ResumeRepo({ ownerId: fakeId(), title: 'B.Tech CSE 2026 Resume' });
   await validRepo.validate();
@@ -208,10 +223,11 @@ async function runSchemaAndIndexChecks() {
   console.log('PASS ShareLink schema and indexes');
 }
 
-async function runLiveMongoChecks() {
-  await connectDB();
+async function runLiveMongoChecks(testUri) {
+  await connectDB(testUri);
   await Promise.all([
     User.syncIndexes(),
+    PendingSignup.syncIndexes(),
     ResumeRepo.syncIndexes(),
     Branch.syncIndexes(),
     Commit.syncIndexes(),
@@ -221,8 +237,21 @@ async function runLiveMongoChecks() {
 
   const tag = `${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
   const createdIds = { users: [], repos: [], branches: [], commits: [], comments: [], shares: [] };
+  const pendingEmail = `pending_${tag}@branchcv.test`;
 
   try {
+    const indexes = await PendingSignup.collection.indexes();
+    assert.ok(indexes.some((i) => i.key.expiresAt === 1 && i.expireAfterSeconds === 0));
+    assert.ok(indexes.some((i) => i.key.email === 1 && i.unique === true));
+    const pending = {
+      name: 'Pending User', email: pendingEmail, passwordHash: 'test-hash', otpHash: 'test-otp-hash',
+      resendAvailableAt: new Date(), expiresAt: new Date(Date.now() + 600_000),
+    };
+    await PendingSignup.create(pending);
+    await expectDuplicateKey(() => PendingSignup.create({ ...pending, email: pendingEmail.toUpperCase() }),
+      'duplicate PendingSignup.email');
+    console.log('PASS MongoDB enforces unique pending email (E11000) and has a zero-second TTL index');
+
     const u1 = await User.create({ name: 'Test One', email: `u1_${tag}@branchcv.test`, passwordHash: 'x' });
     createdIds.users.push(u1._id);
     const u2 = await User.create({ name: 'Test Two', email: `u2_${tag}@branchcv.test`, passwordHash: 'y' });
@@ -304,9 +333,10 @@ async function runLiveMongoChecks() {
         }),
       'duplicate ShareLink.token'
     );
-    console.log('PASS Commit, Comment, and unique ShareLink.token verified on Atlas');
+    console.log('PASS Commit, Comment, and unique ShareLink.token verified on test MongoDB');
   } finally {
     await Promise.all([
+      PendingSignup.deleteMany({ email: pendingEmail }),
       ShareLink.deleteMany({ _id: { $in: createdIds.shares } }),
       Comment.deleteMany({ _id: { $in: createdIds.comments } }),
       Commit.deleteMany({ _id: { $in: createdIds.commits } }),
@@ -322,15 +352,12 @@ async function runLiveMongoChecks() {
 async function main() {
   await runSchemaAndIndexChecks();
 
-  const uri = process.env.MONGO_URI || '';
-  const hasRealUri = uri && !uri.includes('<username>') && !uri.includes('<password>');
-
-  if (!hasRealUri) {
-    console.log('SKIP live Atlas checks: server/.env MONGO_URI is not configured yet.');
+  if (!testUri) {
+    console.log('SKIP MongoDB integration checks: TEST_MONGO_URI is unset.');
     return;
   }
 
-  await runLiveMongoChecks();
+  await runLiveMongoChecks(testUri);
 }
 
 main().catch((err) => {

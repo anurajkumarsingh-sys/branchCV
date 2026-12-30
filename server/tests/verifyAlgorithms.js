@@ -1,3 +1,4 @@
+require('./testEnv');
 const assert = require('assert');
 const {
   computeLineDiff,
@@ -393,6 +394,70 @@ async function main() {
           const delta = createDelta(a, b);
           assert.strictEqual(applyDelta(a, delta), b, `Fuzz round-trip failed at iteration ${i}`);
         }
+      },
+    ],
+    [
+      '18. A deleted duplicate must not steal the surviving anchor',
+      () => {
+        const [comment] = remapComments([{ lineNumber: 3, anchorText: 'A' }], 'A\nB\nA', 'A\nB');
+        assert.ok(comment.isOutdated);
+        assert.strictEqual(comment.matchType, 'deleted');
+      },
+    ],
+    [
+      '19. Insertion conflicts have a valid range and adjacent edits merge in order',
+      () => {
+        const [conflict] = computeBranchSync('A\nB', 'A\nX\nB', 'A\nY\nB').conflicts;
+        assert.strictEqual(conflict.baseStartLine, 2);
+        assert.strictEqual(conflict.baseEndLine, 2);
+        assert.strictEqual(computeBranchSync('A\nB', 'A\nX\nB', 'A\nZ').mergedContent, 'A\nX\nZ');
+        assert.strictEqual(computeBranchSync('A\nB', 'A\nZ', 'A\nX\nB').mergedContent, 'A\nX\nZ');
+      },
+    ],
+    [
+      '20. Large unrelated middles fall back to a lossless replacement',
+      () => {
+        const before = 'start\n' + 'old\n'.repeat(1200) + 'end';
+        const after = 'start\n' + 'new\n'.repeat(1200) + 'end';
+        const delta = createDelta(before, after);
+        assert.deepStrictEqual(delta.map((step) => step.op), ['equal', 'delete', 'insert', 'equal']);
+        assert.strictEqual(applyDelta(before, delta), after);
+      },
+    ],
+    [
+      '21. Deleting a line conflicts with editing it in either direction',
+      () => {
+        for (const [parent, child] of [['', 'edited'], ['edited', '']]) {
+          const doc = (line) => line ? `A\n${line}\nC` : 'A\nC';
+          const sync = computeBranchSync('A\nB\nC', doc(parent), doc(child));
+          assert.strictEqual(sync.hasConflicts, true);
+          assert.deepStrictEqual(sync.conflicts, [{
+            baseStartLine: 2, baseEndLine: 2, baseLines: ['B'],
+            currentLines: child ? [child] : [],
+            incomingLines: parent ? [parent] : [],
+          }]);
+        }
+      },
+    ],
+    [
+      '22. Adjacent replacements merge and insertion ranges stay valid at both boundaries',
+      () => {
+        const adjacent = computeBranchSync('A\nB', 'X\nB', 'A\nY');
+        assert.strictEqual(adjacent.hasConflicts, false);
+        assert.strictEqual(adjacent.mergedContent, 'X\nY');
+        for (const [parent, child, line] of [['X\nA', 'Y\nA', 1], ['A\nX', 'A\nY', 2]]) {
+          const [conflict] = computeBranchSync('A', parent, child).conflicts;
+          assert.strictEqual(conflict.baseStartLine, line);
+          assert.strictEqual(conflict.baseEndLine, line);
+          assert.deepStrictEqual(conflict.baseLines, []);
+        }
+      },
+    ],
+    [
+      '23. Re-indented copies cannot uniquely identify a moved suggestion',
+      () => {
+        const [mapped] = remapComments([{ lineNumber: 2, anchorText: 'SQL' }], 'A\nSQL\nB', 'A\n SQL\n  SQL\nB');
+        assert.strictEqual(mapped.isOutdated, true);
       },
     ],
   ];

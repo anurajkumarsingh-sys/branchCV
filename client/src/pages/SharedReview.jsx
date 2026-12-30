@@ -95,7 +95,7 @@ export default function SharedReview() {
 
       const res = await api.post(
         `/repos/${data.repo._id}/branches/${data.branch._id}/comments`,
-        { lineNumber, body, suggestedText, authorName },
+        { lineNumber, body, suggestedText, authorName, commitId: data.branch.headCommitId },
         { headers: { 'X-Share-Token': token } }
       );
 

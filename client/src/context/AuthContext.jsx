@@ -50,9 +50,9 @@ export function AuthProvider({ children }) {
         setUser(res.data.user);
         setToken(saved);
       })
-      .catch(() => {
+      .catch((err) => {
         if (!active) return;
-        clearSession();
+        if (err.response?.status === 401) clearSession();
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -78,9 +78,19 @@ export function AuthProvider({ children }) {
     [persistSession]
   );
 
-  const register = useCallback(
-    async (name, email, password) => {
-      const res = await api.post('/auth/register', { name, email, password });
+  const register = useCallback(async (name, email, password) => {
+    const res = await api.post('/auth/register', { name, email, password });
+    return res.data;
+  }, []);
+
+  const resendSignupOtp = useCallback(async (email) => {
+    const res = await api.post('/auth/resend-signup-otp', { email });
+    return res.data;
+  }, []);
+
+  const verifySignupOtp = useCallback(
+    async (email, otp) => {
+      const res = await api.post('/auth/verify-signup-otp', { email, otp });
       persistSession(res.data.token, res.data.user);
       return res.data.user;
     },
@@ -114,6 +124,8 @@ export function AuthProvider({ children }) {
         isAuthenticated: Boolean(user && token),
         login,
         register,
+        verifySignupOtp,
+        resendSignupOtp,
         loginWithGoogle,
         logout,
       }}

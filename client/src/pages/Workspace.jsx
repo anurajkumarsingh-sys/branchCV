@@ -23,6 +23,7 @@ import {
 import api from '../api/axios';
 import { useTheme } from '../context/ThemeContext';
 import { extractMarkdownFromPdfFile } from '../utils/pdfImporter';
+import { hasConflictMarkers, hasUnsavedDraft } from '../utils/draftGuards';
 import BranchSidebar from '../components/BranchGraph/BranchSidebar';
 import MarkdownEditor from '../components/Editor/MarkdownEditor';
 import AtsPreview from '../components/Preview/AtsPreview';
@@ -61,6 +62,7 @@ export default function Workspace() {
   const [comments, setComments] = useState([]);
   const [loadingComments, setLoadingComments] = useState(false);
   const [postingComment, setPostingComment] = useState(false);
+  const [applyingSuggestion, setApplyingSuggestion] = useState(false);
   const [selectedLine, setSelectedLine] = useState(1);
 
   const [rightTab, setRightTab] = useState('preview');
@@ -99,7 +101,7 @@ export default function Workspace() {
     viewingCommit && activeBranch && viewingCommit._id !== activeBranch.headCommitId
   );
 
-  const isDirty = !isTimeTraveling && (draft !== headContent || Boolean(pendingMergeParent));
+  const isDirty = !isTimeTraveling && hasUnsavedDraft(draft, headContent, pendingMergeParent);
 
   const displayedContent = isTimeTraveling ? viewingContent : draft;
 
@@ -162,6 +164,10 @@ export default function Workspace() {
       if (!branch) return;
       activeBranchIdRef.current = branch._id;
       setActiveBranchId(branch._id);
+      setDraft('');
+      setHeadContent('');
+      setCommits([]);
+      setComments([]);
       setViewingCommit(null);
       setViewingContent('');
       setPendingMergeParent(null);
@@ -169,10 +175,9 @@ export default function Workspace() {
       setLoadingCommits(true);
 
       try {
-        const [historyRes, contentRes] = await Promise.all([
-          api.get(`/repos/${repoId}/branches/${branch._id}/commits`),
-          branch.headCommitId ? api.get(`/commits/${branch.headCommitId}`) : Promise.resolve(null),
-        ]);
+        const historyRes = await api.get(`/repos/${repoId}/branches/${branch._id}/commits`);
+        const { headCommitId } = historyRes.data.branch;
+        const contentRes = headCommitId ? await api.get(`/commits/${headCommitId}`) : null;
 
         if (activeBranchIdRef.current !== branch._id) return;
 
@@ -188,12 +193,13 @@ export default function Workspace() {
         setSelectedLine(1);
         await loadComments(branch._id);
       } catch (err) {
-        showToast('error', err.response?.data?.error || 'Failed to load branch data.');
+        if (activeBranchIdRef.current !== branch._id) return;
+        setPageError(err.response?.data?.error || 'Failed to load branch data. Reopen the repository to retry.');
       } finally {
         if (activeBranchIdRef.current === branch._id) setLoadingCommits(false);
       }
     },
-    [repoId, loadComments, showToast]
+    [repoId, loadComments]
   );
 
   useEffect(() => {
@@ -262,6 +268,7 @@ export default function Workspace() {
       setMobileSidebarOpen(false);
       try {
         const res = await api.get(`/commits/${commit._id}`);
+        if (activeBranchIdRef.current !== activeBranch._id) return;
         setViewingCommit(res.data.commit);
         setViewingContent(res.data.content ?? '');
         loadComments(activeBranch._id, commit._id);
@@ -317,6 +324,10 @@ export default function Workspace() {
   const handleSaveCommit = async (e) => {
     if (e) e.preventDefault();
     if (!activeBranch || isTimeTraveling) return;
+    if (hasConflictMarkers(draft)) {
+      showToast('error', 'Resolve all merge conflict markers before saving.');
+      return;
+    }
     const msg = commitMessage.trim();
     if (!msg) {
       showToast('error', 'Enter a short commit message before saving.');
@@ -358,8 +369,12 @@ export default function Workspace() {
     }
   };
 
-  const handleCreateBranch = async (e) => {
+  const handleCreateBranch = (e) => {
     e.preventDefault();
+    runWithDirtyGuard(createBranch);
+  };
+
+  const createBranch = async () => {
     setBranchError('');
     const name = newBranchName.trim();
     if (!name || !activeBranch) return;
@@ -466,9 +481,15 @@ export default function Workspace() {
   };
 
   const handleAcceptSuggestion = async (commentId) => {
-    if (!activeBranch) return;
+    if (!activeBranch || applyingSuggestion || isTimeTraveling) return;
+    if (isDirty) {
+      showToast('error', 'Save your draft before applying a suggestion.');
+      return;
+    }
+    setApplyingSuggestion(true);
     try {
       const res = await api.post(`/comments/${commentId}/accept-suggestion`);
+      if (activeBranchIdRef.current !== activeBranch._id) return;
       const { commit, branch: updatedBranch, content, appliedLineNumber } = res.data;
       setBranches((prev) => prev.map((b) => (b._id === updatedBranch._id ? updatedBranch : b)));
       setCommits((prev) => [commit, ...prev]);
@@ -479,6 +500,8 @@ export default function Workspace() {
       showToast('success', `Applied suggestion on line ${appliedLineNumber} (${commit.shortHash})`);
     } catch (err) {
       showToast('error', err.response?.data?.error || 'Could not apply suggestion.');
+    } finally {
+      setApplyingSuggestion(false);
     }
   };
 
@@ -516,7 +539,7 @@ export default function Workspace() {
     }
   };
 
-  if (loadingRepo) {
+  if (loadingRepo || loadingCommits) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-canvas dark:bg-black text-sm text-zinc-500">
         Loading workspace...
@@ -787,7 +810,7 @@ export default function Workspace() {
             onChange={(val) => {
               if (!isTimeTraveling) setDraft(val);
             }}
-            readOnly={isTimeTraveling}
+              readOnly={isTimeTraveling || applyingSuggestion}
             selectedLine={selectedLine}
             onSelectLine={setSelectedLine}
             commentCounts={openCommentCounts}
