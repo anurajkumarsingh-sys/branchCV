@@ -23,6 +23,7 @@ import {
 import api from '../api/axios';
 import { useTheme } from '../context/ThemeContext';
 import { extractMarkdownFromPdfFile } from '../utils/pdfImporter';
+import { hasConflictMarkers, hasUnsavedDraft } from '../utils/draftGuards';
 import BranchSidebar from '../components/BranchGraph/BranchSidebar';
 import MarkdownEditor from '../components/Editor/MarkdownEditor';
 import AtsPreview from '../components/Preview/AtsPreview';
@@ -100,7 +101,7 @@ export default function Workspace() {
     viewingCommit && activeBranch && viewingCommit._id !== activeBranch.headCommitId
   );
 
-  const isDirty = !isTimeTraveling && (draft !== headContent || Boolean(pendingMergeParent));
+  const isDirty = !isTimeTraveling && hasUnsavedDraft(draft, headContent, pendingMergeParent);
 
   const displayedContent = isTimeTraveling ? viewingContent : draft;
 
@@ -323,7 +324,7 @@ export default function Workspace() {
   const handleSaveCommit = async (e) => {
     if (e) e.preventDefault();
     if (!activeBranch || isTimeTraveling) return;
-    if (/^[ \t]*(?:<{7}|={7}|>{7})(?:\s|$)/m.test(draft)) {
+    if (hasConflictMarkers(draft)) {
       showToast('error', 'Resolve all merge conflict markers before saving.');
       return;
     }
