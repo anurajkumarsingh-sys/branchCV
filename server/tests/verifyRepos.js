@@ -143,6 +143,7 @@ async function main() {
       },
     });
     assert.strictEqual(stale.status, 409);
+    assert.strictEqual(stale.body.currentHeadCommitId, mainHeadId);
     console.log('PASS optimistic concurrency rejects stale expectedHeadCommitId (409)');
 
     const historyRes = await req(`/api/repos/${repoId}/branches/${mainBranchId}/commits`, {
@@ -316,9 +317,36 @@ async function main() {
     assert.strictEqual(resolvedCommit.body.branch.baseCommitId, mainHeadId);
     console.log('PASS committing resolved conflict advances baseCommitId and records secondParentId');
 
-    const forbidden = await req(`/api/repos/${repoId}`, { token: tokenB });
-    assert.strictEqual(forbidden.status, 403);
-    console.log('PASS ownership check rejects another user (403)');
+    const repoPath = `/api/repos/${repoId}`;
+    const childPath = `${repoPath}/branches/${sdeBranchId}`;
+    for (const [method, route] of [
+      ['GET', repoPath],
+      ['GET', `/api/commits/${mainHeadId}`],
+      ['GET', `${childPath}/commits`],
+      ['GET', `${repoPath}/compare?from=main&to=sde-backend`],
+      ['POST', `${childPath}/sync-parent`],
+      ['DELETE', repoPath],
+    ]) {
+      const forbidden = await req(route, { method, token: tokenB, body: method === 'POST' ? {} : undefined });
+      assert.strictEqual(forbidden.status, 403, `${method} ${route}`);
+      assert.ok(!('content' in forbidden.body));
+    }
+    console.log('PASS non-owner cannot read repo or commits, compare, sync or delete the repo');
+
+    const write = (label) => req(`${repoPath}/branches/${mainBranchId}/commits`, {
+      method: 'POST', token: tokenA,
+      body: { expectedHeadCommitId: mainHeadId, message: label, content: `# ${label}` },
+    });
+    const writes = await Promise.all([write('First update'), write('Second update')]);
+    const [winner, loser] = writes.sort((a, b) => a.status - b.status);
+    assert.strictEqual(winner.status, 201);
+    assert.strictEqual(loser.status, 409);
+    const winnerId = winner.body.commit._id;
+    assert.strictEqual(loser.body.currentHeadCommitId, winnerId);
+    assert.strictEqual(String((await Branch.findById(mainBranchId)).headCommitId), winnerId);
+    const children = await Commit.find({ branchId: mainBranchId, parentId: mainHeadId }).lean();
+    assert.deepStrictEqual(children.map((c) => String(c._id)), [winnerId]);
+    console.log('PASS concurrent commits from one head leave one winner and no orphan');
 
     const del = await req(`/api/repos/${repoId}`, { method: 'DELETE', token: tokenA });
     assert.strictEqual(del.status, 200);

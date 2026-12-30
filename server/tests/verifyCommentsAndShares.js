@@ -158,7 +158,7 @@ async function main() {
     assert.strictEqual(ownerWrongCommit.status, 404);
     const wrongHistory = await req(`${mainComments}?commitId=${foreign.commitId}`, { token: tokenOwner });
     assert.strictEqual(wrongHistory.status, 404);
-    console.log('PASS comment reads and writes reject unrelated commits in the same repo');
+    console.log('PASS reviewer and owner cannot target a commit from another branch');
 
     const missingName = await req(`/api/repos/${repoId}/branches/${mainBranchId}/comments`, {
       method: 'POST',
@@ -250,6 +250,14 @@ async function main() {
     assert.strictEqual(reopened.body.comment.status, 'open');
     console.log('PASS PATCH /api/comments/:id/resolve toggles open <-> resolved');
 
+    const strangerAccept = await req(`/api/comments/${commentId}/accept-suggestion`, {
+      method: 'POST', token: tokenStranger,
+    });
+    assert.strictEqual(strangerAccept.status, 403);
+    assert.strictEqual(String((await Branch.findById(mainBranchId)).headCommitId), mainHeadId);
+    assert.strictEqual((await Comment.findById(commentId)).status, 'open');
+    console.log('PASS non-owner cannot accept a valid open suggestion');
+
     const accepted = await req(`/api/comments/${commentId}/accept-suggestion`, {
       method: 'POST',
       token: tokenOwner,
@@ -319,7 +327,12 @@ async function main() {
       token: tokenStranger,
     });
     assert.strictEqual(strangerResolve.status, 403);
-    console.log('PASS non-owner gets 403 on share management and comment actions');
+    const strangerRevoke = await req(`/api/shares/${reviewerShareId}`, {
+      method: 'DELETE', token: tokenStranger,
+    });
+    assert.strictEqual(strangerRevoke.status, 403);
+    assert.strictEqual((await req(`/api/share/${reviewerToken}`)).status, 200);
+    console.log('PASS non-owner cannot list or revoke shares or resolve comments');
 
     const revokeRes = await req(`/api/shares/${reviewerShareId}`, {
       method: 'DELETE',
@@ -353,7 +366,7 @@ async function main() {
       method: 'POST', shareToken: expiredShare.token, body: feedback,
     });
     assert.strictEqual(expiredPost.status, 410);
-    console.log('PASS expired share link returns 410');
+    console.log('PASS expired share returns 410 for both GET and POST comment');
   } finally {
     server.close();
     if (testUri) {
