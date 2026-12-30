@@ -480,6 +480,13 @@ async function main() {
     console.log('PASS conflicting sync-parent returns markers without mutating branch head');
 
     const resolvedContent = getMerged.body.content.replace('CGPA: 8.8/10', 'CGPA: 8.9/10');
+    const wrongParent = await req(`/api/repos/${repoId}/branches/${sdeBranchId}/commits`, {
+      method: 'POST', token: tokenA,
+      body: { content: resolvedContent, message: 'Invalid merge', secondParentId: sdeHeadId },
+    });
+    assert.strictEqual(wrongParent.status, 409);
+    console.log('PASS merge rejects a same-repo commit that is not the parent head');
+
     const resolvedCommit = await req(`/api/repos/${repoId}/branches/${sdeBranchId}/commits`, {
       method: 'POST',
       token: tokenA,

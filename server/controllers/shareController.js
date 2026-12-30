@@ -7,7 +7,6 @@ const Commit = require('../models/Commit');
 const ShareLink = require('../models/ShareLink');
 const { reconstructCommitContent } = require('../services/versionService');
 const { loadOwnedRepo } = require('./repoController');
-const { serializeCommitMeta } = require('./commitController');
 const { getRemappedCommentsForBranch } = require('./commentController');
 
 const DURATION_MS = {
@@ -126,10 +125,14 @@ async function getSharedView(req, res, next) {
     let content = '';
     if (branch.headCommitId) {
       const commitDoc = await Commit.findById(branch.headCommitId)
-        .select('-snapshotContent -delta')
+        .select('shortHash createdAt')
         .lean();
       if (commitDoc) {
-        commit = serializeCommitMeta(commitDoc);
+        commit = {
+          _id: commitDoc._id,
+          shortHash: commitDoc.shortHash,
+          createdAt: commitDoc.createdAt,
+        };
         content = await reconstructCommitContent(commitDoc._id);
       }
     }
@@ -137,7 +140,12 @@ async function getSharedView(req, res, next) {
     const comments = await getRemappedCommentsForBranch(branch, branch.headCommitId);
 
     return res.status(200).json({
-      repo,
+      repo: {
+        _id: repo._id,
+        title: repo.title,
+        description: repo.description,
+        defaultBranchName: repo.defaultBranchName,
+      },
       branch: {
         _id: branch._id,
         name: branch.name,
@@ -150,7 +158,19 @@ async function getSharedView(req, res, next) {
         canComment: share.role === 'reviewer',
       },
       expiresAt: share.expiresAt,
-      comments,
+      comments: comments.map((comment) => ({
+        _id: comment._id,
+        authorName: comment.authorName,
+        lineNumber: comment.lineNumber,
+        originalLineNumber: comment.originalLineNumber,
+        isOutdated: comment.isOutdated,
+        matchType: comment.matchType,
+        anchorText: comment.anchorText,
+        body: comment.body,
+        suggestedText: comment.suggestedText,
+        status: comment.status,
+        createdAt: comment.createdAt,
+      })),
     });
   } catch (err) {
     next(err);

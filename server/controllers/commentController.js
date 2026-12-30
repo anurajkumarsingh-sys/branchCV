@@ -11,7 +11,7 @@ const {
 } = require('../services/versionService');
 const { remapComments } = require('../services/commentRemapper');
 const { loadOwnedRepo } = require('./repoController');
-const { loadBranch, serializeCommitMeta } = require('./commitController');
+const { loadBranch, getBranchHistory, serializeCommitMeta } = require('./commitController');
 
 const createCommentSchema = z.object({
   lineNumber: z
@@ -75,25 +75,30 @@ async function getRemappedCommentsForBranch(branch, targetCommitId = branch.head
   return results;
 }
 
+async function resolveCommentTarget(branch, commitId, isReviewer = false) {
+  if (commitId === undefined) return branch.headCommitId;
+  if (typeof commitId !== 'string' || !mongoose.isValidObjectId(commitId)) {
+    throw Object.assign(new Error('Invalid commitId'), { statusCode: 400 });
+  }
+  if (branch.headCommitId?.equals(commitId)) return branch.headCommitId;
+  if (isReviewer) {
+    throw Object.assign(new Error('Review the latest shared revision before commenting'), { statusCode: 403 });
+  }
+
+  const history = await getBranchHistory(branch);
+  const target = history.find((commit) => commit._id.equals(commitId));
+  if (!target) {
+    throw Object.assign(new Error('Commit not found in this branch history'), { statusCode: 404 });
+  }
+  return target._id;
+}
+
 async function listBranchComments(req, res, next) {
   try {
     const repo = await loadOwnedRepo(req.params.repoId, req.user._id);
     const branch = await loadBranch(repo._id, req.params.branchId);
 
-    let targetCommitId = branch.headCommitId;
-    if (req.query.commitId) {
-      if (!mongoose.isValidObjectId(req.query.commitId)) {
-        return res.status(400).json({ error: 'Invalid commitId query param' });
-      }
-      const commit = await Commit.findOne({ _id: req.query.commitId, repoId: repo._id })
-        .select('_id')
-        .lean();
-      if (!commit) {
-        return res.status(404).json({ error: 'Commit not found in this repository' });
-      }
-      targetCommitId = commit._id;
-    }
-
+    const targetCommitId = await resolveCommentTarget(branch, req.query.commitId);
     const comments = await getRemappedCommentsForBranch(branch, targetCommitId);
     return res.status(200).json({ comments, targetCommitId });
   } catch (err) {
@@ -129,30 +134,16 @@ async function createComment(req, res, next) {
       return res.status(400).json({ error: 'Reviewer name is required' });
     }
 
-    let targetCommitId = branch.headCommitId;
-    if (commitId) {
-      if (!mongoose.isValidObjectId(commitId)) {
-        return res.status(400).json({ error: 'Invalid commitId' });
-      }
-      const commit = await Commit.findOne({ _id: commitId, repoId: repo._id }).select('_id').lean();
-      if (!commit) {
-        return res.status(404).json({ error: 'Target commit not found' });
-      }
-      targetCommitId = commit._id;
-    }
-
+    const targetCommitId = await resolveCommentTarget(branch, commitId, req.isShareReviewer);
     const targetContent = await reconstructCommitContent(targetCommitId);
     const lines = splitLines(targetContent);
-    if (lines.length > 0 && lineNumber > lines.length) {
+    if (lineNumber > lines.length) {
       return res.status(400).json({
         error: `Line ${lineNumber} exceeds document length (${lines.length} lines)`,
       });
     }
 
-    const snapshotLine = req.body.anchorText !== undefined
-      ? req.body.anchorText
-      : (lines[lineNumber - 1] ?? '');
-
+    const snapshotLine = lines[lineNumber - 1];
     const comment = await Comment.create({
       repoId: repo._id,
       branchId: branch._id,

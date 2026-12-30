@@ -303,6 +303,8 @@ async function main() {
     assert.strictEqual(publicView.body.role, 'view');
     assert.strictEqual(publicView.body.permissions.canComment, false);
     assert.strictEqual(publicView.body.content, starterContent);
+    assert.deepStrictEqual(Object.keys(publicView.body.commit).sort(), ['_id', 'createdAt', 'shortHash']);
+    assert.ok(!('ownerId' in publicView.body.repo));
     console.log('PASS GET /api/share/:token returns view-only payload');
 
     const viewCommentAttempt = await req(`/api/repos/${repoId}/branches/${mainBranchId}/comments`, {
@@ -320,6 +322,32 @@ async function main() {
     });
     assert.strictEqual(wrongBranchAttempt.status, 403);
     console.log('PASS reviewer token scoped to main cannot comment on analyst-role (403)');
+
+    const altPath = `/api/repos/${repoId}/branches/${altBranchId}`;
+    const mainComments = `/api/repos/${repoId}/branches/${mainBranchId}/comments`;
+    const empty = await req(`${altPath}/commits`, {
+      method: 'POST', token: tokenOwner, body: { content: '', message: 'Empty draft' },
+    });
+    assert.strictEqual(empty.status, 201);
+    const feedback = { lineNumber: 1, authorName: 'Reviewer', body: 'Check heading' };
+    const noLine = await req(`${altPath}/comments`, { method: 'POST', token: tokenOwner, body: feedback });
+    assert.strictEqual(noLine.status, 400);
+    const inherited = await req(`${altPath}/comments`, {
+      method: 'POST', token: tokenOwner, body: { ...feedback, commitId: mainHeadId },
+    });
+    assert.strictEqual(inherited.status, 201);
+    console.log('PASS empty head rejects comments but inherited fork history supports them');
+
+    const foreign = { ...feedback, commitId: empty.body.commit._id };
+    const guestWrongCommit = await req(mainComments, {
+      method: 'POST', shareToken: reviewerToken, body: foreign,
+    });
+    assert.strictEqual(guestWrongCommit.status, 403);
+    const ownerWrongCommit = await req(mainComments, { method: 'POST', token: tokenOwner, body: foreign });
+    assert.strictEqual(ownerWrongCommit.status, 404);
+    const wrongHistory = await req(`${mainComments}?commitId=${foreign.commitId}`, { token: tokenOwner });
+    assert.strictEqual(wrongHistory.status, 404);
+    console.log('PASS comment reads and writes reject unrelated commits in the same repo');
 
     const missingName = await req(`/api/repos/${repoId}/branches/${mainBranchId}/comments`, {
       method: 'POST',
@@ -340,6 +368,7 @@ async function main() {
       shareToken: reviewerToken,
       body: {
         lineNumber: targetLineNum,
+        commitId: mainHeadId,
         body: 'Quantify payout throughput instead of a generic REST bullet',
         suggestedText: suggestedLine,
         authorName: 'Aman (SDE-2, Senior)',
@@ -369,6 +398,11 @@ async function main() {
       },
     });
     assert.strictEqual(shiftCommit.status, 201);
+    const staleReview = await req(mainComments, {
+      method: 'POST', shareToken: reviewerToken, body: { ...feedback, commitId: mainHeadId },
+    });
+    assert.strictEqual(staleReview.status, 403);
+    console.log('PASS a reviewer cannot submit against a previous shared head');
     mainHeadId = shiftCommit.body.commit._id;
 
     const remappedList = await req(`/api/repos/${repoId}/branches/${mainBranchId}/comments`, {
@@ -385,6 +419,9 @@ async function main() {
     assert.strictEqual(sharedAfterShift.status, 200);
     assert.strictEqual(sharedAfterShift.body.permissions.canComment, true);
     assert.strictEqual(sharedAfterShift.body.comments[0].lineNumber, targetLineNum + 3);
+    for (const field of ['authorId', 'repoId', 'branchId', 'commitId', '__v']) {
+      assert.ok(!(field in sharedAfterShift.body.comments[0]));
+    }
     console.log('PASS GET /api/share/:reviewerToken returns remapped comments');
 
     const resolved = await req(`/api/comments/${commentId}/resolve`, {
@@ -483,6 +520,10 @@ async function main() {
     });
     const expiredGet = await req(`/api/share/${expiredShare.token}`);
     assert.strictEqual(expiredGet.status, 410);
+    const expiredPost = await req(mainComments, {
+      method: 'POST', shareToken: expiredShare.token, body: feedback,
+    });
+    assert.strictEqual(expiredPost.status, 410);
     console.log('PASS expired share link returns 410');
   } finally {
     server.close();
