@@ -9,7 +9,14 @@ const { connectDB, disconnectDB } = require('../config/db');
 const User = require('../models/User');
 const PendingSignup = require('../models/PendingSignup');
 const { sendSignupOtp } = require('../services/emailService');
+const { googleAuth, register, verifySignupOtp } = require('../controllers/authController');
 const app = require('../index');
+
+// Keep extra controller cases independent of the HTTP suite's per-IP limit.
+function callController(handler, body) {
+  const res = { status: (status) => ({ json: (body) => ({ status, body }) }) };
+  return handler({ body }, res, (err) => { throw err; });
+}
 
 function installInMemoryUserStore() {
   const docs = new Map();
@@ -242,9 +249,13 @@ async function runTests(baseUrl, createdEmails, outbox) {
   await PendingSignup.updateOne({ email }, { $set: { expiresAt: new Date(0) } });
   assert.strictEqual((await verify(outbox[1].otp)).status, 400);
   assert.ok(!(await User.findOne({ email })));
-  console.log('PASS expired OTP rejected before TTL cleanup');
+  console.log('PASS expired OTP rejected');
 
-  await PendingSignup.updateOne({ email }, { $set: { expiresAt: refreshed.expiresAt } });
+  // The TTL monitor may already have deleted the expired challenge.
+  const { name, passwordHash, otpHash, resendAvailableAt, expiresAt } = refreshed;
+  await PendingSignup.updateOne({ email }, {
+    $set: { name, passwordHash, otpHash, resendAvailableAt, expiresAt, attempts: 0 },
+  }, { upsert: true });
   const verified = await verify(outbox[1].otp);
   assert.strictEqual(verified.status, 201);
   assert.ok(verified.body.token);
@@ -260,6 +271,24 @@ async function runTests(baseUrl, createdEmails, outbox) {
   });
   assert.strictEqual(dup.status, 409);
   console.log('PASS POST /api/auth/register rejects duplicate email (409)');
+
+  const raceEmail = `race.${tag}@branchcv.test`;
+  createdEmails.push(raceEmail);
+  const raceSignup = () => callController(register, { name: 'Race User', email: raceEmail, password });
+  const competing = await Promise.all([raceSignup(), raceSignup()]);
+  assert.deepStrictEqual(competing.map((r) => r.status).sort(), [202, 429]);
+  const sent = outbox.filter((item) => item.email === raceEmail);
+  assert.strictEqual(sent.length, 1);
+  console.log('PASS concurrent registrations reserve one pending signup and send one code');
+
+  // Another account wins the unique email between OTP delivery and verification.
+  const winner = await User.create({ name: 'Existing User', email: raceEmail });
+  const collision = await callController(verifySignupOtp, { email: raceEmail, otp: sent[0].otp });
+  assert.strictEqual(collision.status, 409);
+  assert.ok(!collision.body.token);
+  assert.strictEqual(String((await User.findOne({ email: raceEmail }))._id), String(winner._id));
+  assert.ok(!(await PendingSignup.findOne({ email: raceEmail })));
+  console.log('PASS duplicate User.email during verification returns 409 and consumes the OTP');
 
   const wrongPw = await req('/api/auth/login', {
     method: 'POST',
@@ -323,6 +352,16 @@ async function runTests(baseUrl, createdEmails, outbox) {
 
     const googleEmail = `ananya.${tag}@nit.edu`;
     createdEmails.push(googleEmail);
+    OAuth2Client.prototype.verifyIdToken = async () => ({
+      getPayload: () => ({ sub: `google_sub_${tag}`, email: googleEmail, email_verified: false }),
+    });
+    const unverified = await callController(googleAuth, { credential: 'unverified-email' });
+    assert.strictEqual(unverified.status, 401);
+    assert.match(unverified.body.error, /not verified/i);
+    assert.ok(!unverified.body.token);
+    assert.ok(!(await User.findOne({ email: googleEmail })));
+    console.log('PASS unverified Google email creates neither a user nor a session');
+
     OAuth2Client.prototype.verifyIdToken = async () => ({
       getPayload: () => ({
         sub: `google_sub_${tag}`,

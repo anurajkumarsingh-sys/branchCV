@@ -227,6 +227,7 @@ async function runLiveMongoChecks(testUri) {
   await connectDB(testUri);
   await Promise.all([
     User.syncIndexes(),
+    PendingSignup.syncIndexes(),
     ResumeRepo.syncIndexes(),
     Branch.syncIndexes(),
     Commit.syncIndexes(),
@@ -236,8 +237,21 @@ async function runLiveMongoChecks(testUri) {
 
   const tag = `${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
   const createdIds = { users: [], repos: [], branches: [], commits: [], comments: [], shares: [] };
+  const pendingEmail = `pending_${tag}@branchcv.test`;
 
   try {
+    const indexes = await PendingSignup.collection.indexes();
+    assert.ok(indexes.some((i) => i.key.expiresAt === 1 && i.expireAfterSeconds === 0));
+    assert.ok(indexes.some((i) => i.key.email === 1 && i.unique === true));
+    const pending = {
+      name: 'Pending User', email: pendingEmail, passwordHash: 'test-hash', otpHash: 'test-otp-hash',
+      resendAvailableAt: new Date(), expiresAt: new Date(Date.now() + 600_000),
+    };
+    await PendingSignup.create(pending);
+    await expectDuplicateKey(() => PendingSignup.create({ ...pending, email: pendingEmail.toUpperCase() }),
+      'duplicate PendingSignup.email');
+    console.log('PASS MongoDB enforces unique pending email (E11000) and has a zero-second TTL index');
+
     const u1 = await User.create({ name: 'Test One', email: `u1_${tag}@branchcv.test`, passwordHash: 'x' });
     createdIds.users.push(u1._id);
     const u2 = await User.create({ name: 'Test Two', email: `u2_${tag}@branchcv.test`, passwordHash: 'y' });
@@ -322,6 +336,7 @@ async function runLiveMongoChecks(testUri) {
     console.log('PASS Commit, Comment, and unique ShareLink.token verified on test MongoDB');
   } finally {
     await Promise.all([
+      PendingSignup.deleteMany({ email: pendingEmail }),
       ShareLink.deleteMany({ _id: { $in: createdIds.shares } }),
       Comment.deleteMany({ _id: { $in: createdIds.comments } }),
       Commit.deleteMany({ _id: { $in: createdIds.commits } }),
