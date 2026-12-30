@@ -4,6 +4,7 @@ import { useGoogleLogin } from '@react-oauth/google';
 import { ChevronLeft, Eye, EyeOff, GitBranch, Moon, Sun } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import SignupOtpForm from '../components/SignupOtpForm';
 
 const HAS_GOOGLE_CLIENT = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID);
 
@@ -69,6 +70,7 @@ export default function Login() {
   const redirectTo = location.state?.from?.pathname || '/dashboard';
 
   const [mode, setMode] = useState(location.state?.mode === 'register' ? 'register' : 'login');
+  const [pendingSignup, setPendingSignup] = useState(null);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -81,18 +83,27 @@ export default function Login() {
   }
 
   const switchMode = (nextMode) => {
+    if (submitting || nextMode === mode) return;
+    setPendingSignup(null);
     setMode(nextMode);
     setError('');
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     setError('');
     setSubmitting(true);
     try {
       if (mode === 'register') {
-        await register(name.trim(), email.trim(), password);
-        navigate('/dashboard', { replace: true });
+        const result = await register(name.trim(), email.trim(), password);
+        if (result.requiresOtp) {
+          setPendingSignup(result);
+          setPassword('');
+          setShowPassword(false);
+        } else {
+          setError('Could not start email verification. Please try again.');
+        }
       } else {
         await login(email.trim(), password);
         navigate(redirectTo, { replace: true });
@@ -173,6 +184,7 @@ export default function Login() {
                     <button
                       key={tab.key}
                       type="button"
+                      disabled={submitting}
                       onClick={() => switchMode(tab.key)}
                       className={`relative px-2.5 py-2.5 font-mono text-xs transition-colors whitespace-nowrap ${
                         active
@@ -195,7 +207,15 @@ export default function Login() {
               </span>
             </div>
 
-            <div className="p-4 sm:p-6 space-y-3.5">
+            {pendingSignup && (
+              <SignupOtpForm
+                signup={pendingSignup}
+                onBack={() => setPendingSignup(null)}
+                submitting={submitting}
+                setSubmitting={setSubmitting}
+              />
+            )}
+            <div hidden={Boolean(pendingSignup)} className="p-4 sm:p-6 space-y-3.5">
               <div className="space-y-1">
                 <h1 className="font-display text-[1.55rem] sm:text-[1.7rem] font-bold tracking-[-0.035em] leading-[1.12] text-zinc-950 dark:text-white">
                   {mode === 'login' ? 'Log in to BranchCV' : 'Create an account'}
@@ -309,7 +329,7 @@ export default function Login() {
                   {submitting
                     ? mode === 'login'
                       ? 'Logging in...'
-                      : 'Creating account...'
+                      : 'Sending code...'
                     : mode === 'login'
                     ? 'Log in'
                     : 'Create account'}
