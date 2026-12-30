@@ -424,6 +424,42 @@ async function main() {
         assert.strictEqual(applyDelta(before, delta), after);
       },
     ],
+    [
+      '21. Deleting a line conflicts with editing it in either direction',
+      () => {
+        for (const [parent, child] of [['', 'edited'], ['edited', '']]) {
+          const doc = (line) => line ? `A\n${line}\nC` : 'A\nC';
+          const sync = computeBranchSync('A\nB\nC', doc(parent), doc(child));
+          assert.strictEqual(sync.hasConflicts, true);
+          assert.deepStrictEqual(sync.conflicts, [{
+            baseStartLine: 2, baseEndLine: 2, baseLines: ['B'],
+            currentLines: child ? [child] : [],
+            incomingLines: parent ? [parent] : [],
+          }]);
+        }
+      },
+    ],
+    [
+      '22. Adjacent replacements merge and insertion ranges stay valid at both boundaries',
+      () => {
+        const adjacent = computeBranchSync('A\nB', 'X\nB', 'A\nY');
+        assert.strictEqual(adjacent.hasConflicts, false);
+        assert.strictEqual(adjacent.mergedContent, 'X\nY');
+        for (const [parent, child, line] of [['X\nA', 'Y\nA', 1], ['A\nX', 'A\nY', 2]]) {
+          const [conflict] = computeBranchSync('A', parent, child).conflicts;
+          assert.strictEqual(conflict.baseStartLine, line);
+          assert.strictEqual(conflict.baseEndLine, line);
+          assert.deepStrictEqual(conflict.baseLines, []);
+        }
+      },
+    ],
+    [
+      '23. Re-indented copies cannot uniquely identify a moved suggestion',
+      () => {
+        const [mapped] = remapComments([{ lineNumber: 2, anchorText: 'SQL' }], 'A\nSQL\nB', 'A\n SQL\n  SQL\nB');
+        assert.strictEqual(mapped.isOutdated, true);
+      },
+    ],
   ];
 
   for (const [name, fn] of cases) {

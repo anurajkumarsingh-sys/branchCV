@@ -15,26 +15,23 @@ function buildLineMapping(oldLines, newLines) {
   return { oldToNew, matchedNew };
 }
 
-function findAnchorLine(anchorText, expectedLine, newLines, matchedNew) {
+function findAnchorLine(anchorText, newLines, matchedNew) {
   const target = (anchorText || '').trim();
   if (!target) return null;
 
-  let bestLine = null;
-  let bestDistance = Infinity;
+  let match = null;
 
   for (let i = 0; i < newLines.length; i++) {
     if (newLines[i].trim() !== target) continue;
     const lineNum = i + 1;
     // A line already matched by Myers belongs to another original occurrence.
     if (matchedNew.has(lineNum)) continue;
-    const distance = Math.abs(lineNum - expectedLine);
-    if (distance < bestDistance) {
-      bestLine = lineNum;
-      bestDistance = distance;
-    }
+    // Never guess which unmatched copy should receive a suggestion.
+    if (match !== null) return null;
+    match = lineNum;
   }
 
-  return bestLine;
+  return match;
 }
 
 function estimateOffset(oldLineNumber, oldToNew) {
@@ -71,7 +68,6 @@ function remapSingleComment(comment, oldLines, newLines, mapping) {
   const expectedLine = Math.max(1, originalLineNumber + estimateOffset(originalLineNumber, oldToNew));
   const anchorLine = findAnchorLine(
     base.anchorText || oldLines[originalLineNumber - 1] || '',
-    expectedLine,
     newLines,
     matchedNew
   );

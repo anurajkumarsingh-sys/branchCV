@@ -294,6 +294,24 @@ async function main() {
     assert.strictEqual(staleAccept.status, 409);
     console.log('PASS accept-suggestion rejects outdated/deleted anchored line (409)');
 
+    const ambiguous = await req(mainComments, {
+      method: 'POST', token: tokenOwner,
+      body: { lineNumber: 1, body: 'Update heading', suggestedText: '# Updated heading' },
+    });
+    assert.strictEqual(ambiguous.status, 201);
+    const duplicated = await req(`/api/repos/${repoId}/branches/${mainBranchId}/commits`, {
+      method: 'POST', token: tokenOwner,
+      body: { content: ` ${updatedLines[0]}\n  ${prunedContent}`, message: 'Duplicate and indent heading' },
+    });
+    assert.strictEqual(duplicated.status, 201);
+    const refused = await req(`/api/comments/${ambiguous.body.comment._id}/accept-suggestion`, {
+      method: 'POST', token: tokenOwner,
+    });
+    assert.strictEqual(refused.status, 409);
+    assert.strictEqual(String((await Branch.findById(mainBranchId)).headCommitId), duplicated.body.commit._id);
+    assert.strictEqual((await Comment.findById(ambiguous.body.comment._id)).status, 'open');
+    console.log('PASS ambiguous suggestion leaves the head and comment unchanged');
+
     const strangerShare = await req(`/api/repos/${repoId}/shares`, { token: tokenStranger });
     assert.strictEqual(strangerShare.status, 403);
     const strangerResolve = await req(`/api/comments/${commentId}/resolve`, {
