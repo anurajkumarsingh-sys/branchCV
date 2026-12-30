@@ -43,13 +43,24 @@ class ErrorBoundary extends Component {
 }
 
 function ProtectedRoute({ children }) {
-  const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, loading, token } = useAuth();
   const location = useLocation();
 
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-canvas dark:bg-black text-zinc-500 text-sm">
         Checking session...
+      </div>
+    );
+  }
+
+  if (!isAuthenticated && token) {
+    return (
+      <div className="min-h-screen flex items-center justify-center gap-3 bg-canvas dark:bg-black text-zinc-500 text-sm">
+        Could not verify your session.
+        <button type="button" className="underline" onClick={() => window.location.reload()}>
+          Retry
+        </button>
       </div>
     );
   }

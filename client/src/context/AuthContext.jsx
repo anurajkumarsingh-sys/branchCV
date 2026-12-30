@@ -50,9 +50,9 @@ export function AuthProvider({ children }) {
         setUser(res.data.user);
         setToken(saved);
       })
-      .catch(() => {
+      .catch((err) => {
         if (!active) return;
-        clearSession();
+        if (err.response?.status === 401) clearSession();
       })
       .finally(() => {
         if (active) setLoading(false);

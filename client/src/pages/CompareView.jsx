@@ -96,20 +96,22 @@ export default function CompareView() {
   }, [repoId]);
 
   const fetchDiff = useCallback(
-    async (fromVal, toVal) => {
+    async (fromVal, toVal, signal) => {
       if (!fromVal || !toVal) return;
       setLoadingDiff(true);
       setDiffError('');
       try {
         const res = await api.get(
-          `/repos/${repoId}/compare?from=${encodeURIComponent(fromVal)}&to=${encodeURIComponent(toVal)}`
+          `/repos/${repoId}/compare?from=${encodeURIComponent(fromVal)}&to=${encodeURIComponent(toVal)}`,
+          { signal }
         );
-        setCompareData(res.data);
+        if (!signal.aborted) setCompareData(res.data);
       } catch (err) {
+        if (signal.aborted) return;
         setCompareData(null);
         setDiffError(err.response?.data?.error || 'Failed to compute diff.');
       } finally {
-        setLoadingDiff(false);
+        if (!signal.aborted) setLoadingDiff(false);
       }
     },
     [repoId]
@@ -118,7 +120,9 @@ export default function CompareView() {
   useEffect(() => {
     if (!fromRef || !toRef) return;
     setSearchParams({ from: fromRef, to: toRef }, { replace: true });
-    fetchDiff(fromRef, toRef);
+    const controller = new AbortController();
+    fetchDiff(fromRef, toRef, controller.signal);
+    return () => controller.abort();
   }, [fromRef, toRef, fetchDiff, setSearchParams]);
 
   const handleSwap = () => {
