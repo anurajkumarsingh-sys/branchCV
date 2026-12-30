@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const Commit = require('../models/Commit');
 const {
   splitLines,
+  checkResumeSize,
   joinLines,
   diffSequence,
   createDelta,
@@ -31,6 +32,7 @@ function buildCommitData({
   authorId,
   createdAt = new Date(),
 }) {
+  checkResumeSize(nextContent);
   const isSnapshot = shouldSnapshot(depth);
   const shortHash = generateShortHash(nextContent, parentId, message, createdAt);
 
@@ -127,6 +129,11 @@ function hunksOverlap(a, b) {
   return a.baseStart < b.baseEnd && b.baseStart < a.baseEnd;
 }
 
+function comesBefore(a, b) {
+  // Adjacent edits are independent, except two insertions at the same position.
+  return a.baseEnd <= b.baseStart && !hunksOverlap(a, b);
+}
+
 function materializeRange(baseLines, hunks, rangeStart, rangeEnd) {
   const out = [];
   let cursor = rangeStart;
@@ -155,6 +162,9 @@ function arraysEqual(a, b) {
 }
 
 function computeBranchSync(baseText, parentText, childText) {
+  checkResumeSize(baseText);
+  checkResumeSize(parentText);
+  checkResumeSize(childText);
   const baseLines = splitLines(baseText);
   const parentLines = splitLines(parentText);
   const childLines = splitLines(childText);
@@ -172,7 +182,7 @@ function computeBranchSync(baseText, parentText, childText) {
     const pHunk = parentHunks[pIdx];
     const cHunk = childHunks[cIdx];
 
-    if (pHunk && (!cHunk || (!hunksOverlap(pHunk, cHunk) && (pHunk.baseEnd < cHunk.baseStart || (pHunk.baseEnd === cHunk.baseStart && pHunk.baseStart < cHunk.baseStart) || (pHunk.baseStart === pHunk.baseEnd && pHunk.baseStart === cHunk.baseStart && cHunk.baseStart < cHunk.baseEnd))))) {
+    if (pHunk && (!cHunk || comesBefore(pHunk, cHunk))) {
       for (let i = baseCursor; i < pHunk.baseStart; i++) mergedLines.push(baseLines[i]);
       mergedLines.push(...pHunk.lines);
       baseCursor = pHunk.baseEnd;
@@ -263,7 +273,7 @@ function computeBranchSync(baseText, parentText, childText) {
       } else {
         conflicts.push({
           baseStartLine: regionStart + 1,
-          baseEndLine: regionEnd,
+          baseEndLine: Math.max(regionStart + 1, regionEnd),
           baseLines: remBase,
           currentLines: remCurrent,
           incomingLines: remIncoming,

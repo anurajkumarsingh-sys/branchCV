@@ -280,6 +280,18 @@ async function main() {
     assert.strictEqual(created.body.branch.name, 'main');
     console.log('PASS POST /api/repos creates repo + main + root snapshot commit (depth 0)');
 
+    const oversized = await req('/api/repos', {
+      method: 'POST', token: tokenA,
+      body: { title: 'Oversized', initialContent: 'x'.repeat(100 * 1024 + 1) },
+    });
+    assert.strictEqual(oversized.status, 413);
+    const manyLines = await req(`/api/repos/${repoId}/branches/${mainBranchId}/commits`, {
+      method: 'POST', token: tokenA,
+      body: { message: 'Too many lines', content: 'x\n'.repeat(3000) },
+    });
+    assert.strictEqual(manyLines.status, 413);
+    console.log('PASS oversized resumes and commits are rejected before writes');
+
     const list = await req('/api/repos', { token: tokenA });
     assert.strictEqual(list.status, 200);
     assert.strictEqual(list.body.repos.length, 1);

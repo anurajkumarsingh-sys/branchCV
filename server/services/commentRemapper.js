@@ -19,26 +19,22 @@ function findAnchorLine(anchorText, expectedLine, newLines, matchedNew) {
   const target = (anchorText || '').trim();
   if (!target) return null;
 
-  let bestUnmatched = null;
-  let bestUnmatchedDist = Infinity;
-  let bestAny = null;
-  let bestAnyDist = Infinity;
+  let bestLine = null;
+  let bestDistance = Infinity;
 
   for (let i = 0; i < newLines.length; i++) {
     if (newLines[i].trim() !== target) continue;
     const lineNum = i + 1;
-    const dist = Math.abs(lineNum - expectedLine);
-    if (!matchedNew.has(lineNum) && dist < bestUnmatchedDist) {
-      bestUnmatched = lineNum;
-      bestUnmatchedDist = dist;
-    }
-    if (dist < bestAnyDist) {
-      bestAny = lineNum;
-      bestAnyDist = dist;
+    // A line already matched by Myers belongs to another original occurrence.
+    if (matchedNew.has(lineNum)) continue;
+    const distance = Math.abs(lineNum - expectedLine);
+    if (distance < bestDistance) {
+      bestLine = lineNum;
+      bestDistance = distance;
     }
   }
 
-  return bestUnmatched ?? bestAny;
+  return bestLine;
 }
 
 function estimateOffset(oldLineNumber, oldToNew) {

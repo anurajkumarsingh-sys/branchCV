@@ -395,6 +395,34 @@ async function main() {
         }
       },
     ],
+    [
+      '18. A deleted duplicate must not steal the surviving anchor',
+      () => {
+        const [comment] = remapComments([{ lineNumber: 3, anchorText: 'A' }], 'A\nB\nA', 'A\nB');
+        assert.ok(comment.isOutdated);
+        assert.strictEqual(comment.matchType, 'deleted');
+      },
+    ],
+    [
+      '19. Insertion conflicts have a valid range and adjacent edits merge in order',
+      () => {
+        const [conflict] = computeBranchSync('A\nB', 'A\nX\nB', 'A\nY\nB').conflicts;
+        assert.strictEqual(conflict.baseStartLine, 2);
+        assert.strictEqual(conflict.baseEndLine, 2);
+        assert.strictEqual(computeBranchSync('A\nB', 'A\nX\nB', 'A\nZ').mergedContent, 'A\nX\nZ');
+        assert.strictEqual(computeBranchSync('A\nB', 'A\nZ', 'A\nX\nB').mergedContent, 'A\nX\nZ');
+      },
+    ],
+    [
+      '20. Large unrelated middles fall back to a lossless replacement',
+      () => {
+        const before = 'start\n' + 'old\n'.repeat(1200) + 'end';
+        const after = 'start\n' + 'new\n'.repeat(1200) + 'end';
+        const delta = createDelta(before, after);
+        assert.deepStrictEqual(delta.map((step) => step.op), ['equal', 'delete', 'insert', 'equal']);
+        assert.strictEqual(applyDelta(before, delta), after);
+      },
+    ],
   ];
 
   for (const [name, fn] of cases) {
