@@ -1,5 +1,4 @@
-const path = require('path');
-require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
+process.env.NODE_ENV = 'test';
 
 const assert = require('assert');
 const crypto = require('crypto');
@@ -329,8 +328,7 @@ async function runTests(baseUrl, createdEmails) {
 
 async function main() {
   const createdEmails = [];
-  const uri = process.env.MONGO_URI || '';
-  const hasRealUri = uri && !uri.includes('<username>') && !uri.includes('<password>');
+  const testUri = process.env.TEST_MONGO_URI?.trim();
 
   if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 16) {
     process.env.JWT_SECRET = crypto.randomBytes(32).toString('hex');
@@ -340,12 +338,12 @@ async function main() {
   }
 
   let restoreStore = null;
-  if (hasRealUri) {
-    console.log('[MODE: live MongoDB Atlas]');
-    await connectDB();
+  if (testUri) {
+    console.log('[MODE: test MongoDB]');
+    await connectDB(testUri);
     await User.syncIndexes();
   } else {
-    console.log('[MODE: local in-memory User stub — server/.env MONGO_URI not configured yet]');
+    console.log('[MODE: local in-memory User stub — TEST_MONGO_URI unset]');
     restoreStore = installInMemoryUserStore();
   }
 
@@ -356,7 +354,7 @@ async function main() {
   } finally {
     server.close();
     if (restoreStore) restoreStore();
-    if (hasRealUri) {
+    if (testUri) {
       if (createdEmails.length) {
         await User.deleteMany({ email: { $in: createdEmails } });
       }

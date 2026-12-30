@@ -1,5 +1,4 @@
-const path = require('path');
-require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
+process.env.NODE_ENV = 'test';
 const assert = require('assert');
 const crypto = require('crypto');
 const mongoose = require('mongoose');
@@ -208,8 +207,8 @@ async function runSchemaAndIndexChecks() {
   console.log('PASS ShareLink schema and indexes');
 }
 
-async function runLiveMongoChecks() {
-  await connectDB();
+async function runLiveMongoChecks(testUri) {
+  await connectDB(testUri);
   await Promise.all([
     User.syncIndexes(),
     ResumeRepo.syncIndexes(),
@@ -304,7 +303,7 @@ async function runLiveMongoChecks() {
         }),
       'duplicate ShareLink.token'
     );
-    console.log('PASS Commit, Comment, and unique ShareLink.token verified on Atlas');
+    console.log('PASS Commit, Comment, and unique ShareLink.token verified on test MongoDB');
   } finally {
     await Promise.all([
       ShareLink.deleteMany({ _id: { $in: createdIds.shares } }),
@@ -322,15 +321,14 @@ async function runLiveMongoChecks() {
 async function main() {
   await runSchemaAndIndexChecks();
 
-  const uri = process.env.MONGO_URI || '';
-  const hasRealUri = uri && !uri.includes('<username>') && !uri.includes('<password>');
+  const testUri = process.env.TEST_MONGO_URI?.trim();
 
-  if (!hasRealUri) {
-    console.log('SKIP live Atlas checks: server/.env MONGO_URI is not configured yet.');
+  if (!testUri) {
+    console.log('SKIP MongoDB integration checks: TEST_MONGO_URI is unset.');
     return;
   }
 
-  await runLiveMongoChecks();
+  await runLiveMongoChecks(testUri);
 }
 
 main().catch((err) => {

@@ -1,5 +1,4 @@
-const path = require('path');
-require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
+process.env.NODE_ENV = 'test';
 
 const assert = require('assert');
 const crypto = require('crypto');
@@ -191,17 +190,16 @@ function createCollectionStub(Model, uniqueKeys = []) {
 }
 
 async function main() {
-  const uri = process.env.MONGO_URI || '';
-  const hasRealUri = uri && !uri.includes('<username>') && !uri.includes('<password>');
+  const testUri = process.env.TEST_MONGO_URI?.trim();
 
   if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 16) {
     process.env.JWT_SECRET = crypto.randomBytes(32).toString('hex');
   }
 
   const stubs = [];
-  if (hasRealUri) {
-    console.log('[MODE: live MongoDB Atlas]');
-    await connectDB();
+  if (testUri) {
+    console.log('[MODE: test MongoDB]');
+    await connectDB(testUri);
     await Promise.all([
       User.syncIndexes(),
       ResumeRepo.syncIndexes(),
@@ -211,7 +209,7 @@ async function main() {
       ShareLink.syncIndexes(),
     ]);
   } else {
-    console.log('[MODE: local in-memory Mongoose stubs — server/.env MONGO_URI not configured yet]');
+    console.log('[MODE: local in-memory Mongoose stubs — TEST_MONGO_URI unset]');
     stubs.push(createCollectionStub(User, [['email']]));
     stubs.push(createCollectionStub(ResumeRepo));
     stubs.push(createCollectionStub(Branch, [['repoId', 'name']]));
@@ -488,7 +486,7 @@ async function main() {
     console.log('PASS expired share link returns 410');
   } finally {
     server.close();
-    if (hasRealUri) {
+    if (testUri) {
       if (cleanup.repoIds.length) {
         await Promise.all([
           ShareLink.deleteMany({ repoId: { $in: cleanup.repoIds } }),
@@ -502,7 +500,7 @@ async function main() {
         await User.deleteMany({ _id: { $in: cleanup.userIds } });
       }
       await disconnectDB();
-      console.log('PASS live Atlas test data cleaned up');
+      console.log('PASS MongoDB integration test data cleaned up');
     } else {
       stubs.forEach((s) => s.restore());
     }
