@@ -92,7 +92,6 @@ export default function CompareView() {
       active = false;
     };
     // Run once per repo navigation; query param updates happen through user controls.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [repoId]);
 
   const fetchDiff = useCallback(
