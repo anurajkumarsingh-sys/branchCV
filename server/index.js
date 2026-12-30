@@ -28,7 +28,9 @@ const DB_STATES = {
 const allowedOrigin = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/+$/, '');
 
 // Only trust the nearest proxy when deployed behind Render.
-if (process.env.RENDER === 'true') app.set('trust proxy', 1);
+if (process.env.NODE_ENV === 'production' && process.env.RENDER === 'true') {
+  app.set('trust proxy', 1);
+}
 app.use(helmet());
 app.use(
   cors({
