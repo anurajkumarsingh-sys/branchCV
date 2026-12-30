@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const mongoose = require('mongoose');
 const { connectDB, disconnectDB } = require('../config/db');
 const User = require('../models/User');
+const PendingSignup = require('../models/PendingSignup');
 const ResumeRepo = require('../models/ResumeRepo');
 const Branch = require('../models/Branch');
 const Commit = require('../models/Commit');
@@ -62,6 +63,21 @@ async function runSchemaAndIndexChecks() {
   await expectValidationError(new User({ name: 'No Email', email: 'bad-email' }), 'email');
   assert.ok(hasIndex(User.schema, { googleId: 1 }, { unique: true, partialFilterExpression: { googleId: { $type: 'string' } } }));
   console.log('PASS User schema, transform, and partial unique googleId index');
+
+  const pending = new PendingSignup({
+    name: 'Test Signup',
+    email: ' Test@Example.test ',
+    passwordHash: 'hashed',
+    otpHash: 'a'.repeat(64),
+    resendAvailableAt: new Date(Date.now() + 60_000),
+    expiresAt: new Date(Date.now() + 600_000),
+  });
+  await pending.validate();
+  assert.strictEqual(pending.email, 'test@example.test');
+  assert.strictEqual(pending.attempts, 0);
+  assert.ok(hasIndex(PendingSignup.schema, { email: 1 }, { unique: true }));
+  assert.ok(hasIndex(PendingSignup.schema, { expiresAt: 1 }, { expireAfterSeconds: 0 }));
+  console.log('PASS pending signup normalizes email and declares unique and TTL indexes');
 
   const validRepo = new ResumeRepo({ ownerId: fakeId(), title: 'B.Tech CSE 2026 Resume' });
   await validRepo.validate();

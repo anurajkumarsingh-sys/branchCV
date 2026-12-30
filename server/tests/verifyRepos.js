@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const mongoose = require('mongoose');
 const { connectDB, disconnectDB } = require('../config/db');
 const User = require('../models/User');
+const { signAuthToken } = require('../controllers/authController');
 const ResumeRepo = require('../models/ResumeRepo');
 const Branch = require('../models/Branch');
 const Commit = require('../models/Commit');
@@ -247,21 +248,12 @@ async function main() {
     assert.strictEqual(noAuth.status, 401);
     console.log('PASS /api/repos requires JWT (401)');
 
-    const regA = await req('/api/auth/register', {
-      method: 'POST',
-      body: { name: 'Ananya Verma', email: `ananya.${tag}@nit.edu`, password: 'Password@123' },
-    });
-    assert.strictEqual(regA.status, 201);
-    const tokenA = regA.body.token;
-    cleanup.userIds.push(regA.body.user._id);
-
-    const regB = await req('/api/auth/register', {
-      method: 'POST',
-      body: { name: 'Other User', email: `other.${tag}@nit.edu`, password: 'Password@123' },
-    });
-    assert.strictEqual(regB.status, 201);
-    const tokenB = regB.body.token;
-    cleanup.userIds.push(regB.body.user._id);
+    const owner = await User.create({ name: 'Ananya Verma', email: `ananya.${tag}@nit.edu` });
+    cleanup.userIds.push(owner._id);
+    const other = await User.create({ name: 'Other User', email: `other.${tag}@nit.edu` });
+    cleanup.userIds.push(other._id);
+    const tokenA = signAuthToken(owner);
+    const tokenB = signAuthToken(other);
 
     const created = await req('/api/repos', {
       method: 'POST',

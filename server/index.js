@@ -57,6 +57,8 @@ function perMinute(limit) {
 }
 
 app.use('/api/auth', perMinute(30));
+app.post('/api/auth/verify-signup-otp', perMinute(10));
+app.post('/api/auth/resend-signup-otp', perMinute(3));
 app.get('/api/share/:token', perMinute(60));
 app.post('/api/repos/:repoId/branches/:branchId/comments', perMinute(30));
 app.use(express.json({ limit: '1mb' }));

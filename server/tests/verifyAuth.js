@@ -7,6 +7,8 @@ const mongoose = require('mongoose');
 const { OAuth2Client } = require('google-auth-library');
 const { connectDB, disconnectDB } = require('../config/db');
 const User = require('../models/User');
+const PendingSignup = require('../models/PendingSignup');
+const { sendSignupOtp } = require('../services/emailService');
 const app = require('../index');
 
 function installInMemoryUserStore() {
@@ -110,7 +112,46 @@ function installInMemoryUserStore() {
   };
 }
 
-async function runTests(baseUrl, createdEmails) {
+// Stub only collection I/O so Mongoose still casts the filters and validates writes.
+function installPendingStore() {
+  const collection = PendingSignup.collection;
+  let record = null;
+
+  function matches(filter) {
+    if (!record) return false;
+    return Object.entries(filter).every(([key, value]) => {
+      if (value.$lte !== undefined) return record[key] <= value.$lte;
+      if (value.$gt !== undefined) return record[key] > value.$gt;
+      if (value.$lt !== undefined) return record[key] < value.$lt;
+      return String(record[key]) === String(value);
+    });
+  }
+
+  collection.findOne = async (filter) => matches(filter) ? { ...record } : null;
+  collection.findOneAndUpdate = async (filter, update, options) => {
+    if (!matches(filter)) {
+      if (!options.upsert) return null;
+      if (record) throw Object.assign(new Error('Duplicate email'), { code: 11000 });
+      record = { _id: new mongoose.Types.ObjectId(), email: filter.email };
+    }
+    Object.assign(record, update.$set);
+    if (update.$inc) record.attempts += update.$inc.attempts;
+    return { ...record };
+  };
+  collection.updateOne = async (filter, update) => {
+    if (matches(filter)) Object.assign(record, update.$set);
+    return { acknowledged: true };
+  };
+  collection.findOneAndDelete = async (filter) => {
+    if (!matches(filter)) return null;
+    const deleted = record;
+    record = null;
+    return deleted;
+  };
+  collection.deleteOne = collection.findOneAndDelete;
+}
+
+async function runTests(baseUrl, createdEmails, outbox) {
   const tag = `${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
   const email = `rohan.${tag}@nit.edu`;
   const password = 'StrongPassword@123';
@@ -142,22 +183,76 @@ async function runTests(baseUrl, createdEmails) {
   assert.strictEqual(missingReg.body.error, 'Name is required');
   console.log('PASS POST /api/auth/register rejects missing fields with clean Zod v4 message (400)');
 
-  const { registerSchema } = require('../controllers/authController');
+  const { registerSchema, verifySignupSchema } = require('../controllers/authController');
   const account = { name: 'Rohan Sharma', email };
   const boundary = '\u00e9'.repeat(36);
   assert.ok(registerSchema.safeParse({ ...account, password: boundary }).success);
   assert.ok(!registerSchema.safeParse({ ...account, password: boundary + 'a' }).success);
   console.log('PASS registration enforces 72 UTF-8 bytes, including multibyte passwords');
 
-  const reg = await req('/api/auth/register', {
-    method: 'POST',
-    body: { name: 'Rohan Sharma', email: email.toUpperCase(), password },
+  for (const otp of ['12345', '1234567', 'abcdef', 123456]) {
+    assert.ok(!verifySignupSchema.safeParse({ email, otp }).success);
+  }
+  console.log('PASS verification requires exactly six digits as a string');
+
+  const signup = () => req('/api/auth/register', {
+    method: 'POST', body: { name: account.name, email: email.toUpperCase(), password },
   });
-  assert.strictEqual(reg.status, 201);
-  assert.ok(reg.body.token);
-  assert.strictEqual(reg.body.user.email, email);
-  assert.strictEqual(reg.body.user.passwordHash, undefined);
-  console.log('PASS POST /api/auth/register creates user and returns JWT (201)');
+  const verify = (otp) => req('/api/auth/verify-signup-otp', { method: 'POST', body: { email, otp } });
+  const resend = () => req('/api/auth/resend-signup-otp', { method: 'POST', body: { email } });
+  const pending = () => PendingSignup.findOne({ email });
+
+  const reg = await signup();
+  assert.strictEqual(reg.status, 202);
+  assert.deepStrictEqual(reg.body, {
+    requiresOtp: true, email, expiresInSeconds: 600, resendCooldownSeconds: 60,
+  });
+  assert.ok(!(await User.findOne({ email })));
+  const first = await pending();
+  assert.strictEqual(first.attempts, 0);
+  assert.ok(first.passwordHash.startsWith('$2'));
+  assert.ok(/^[a-f0-9]{64}$/.test(first.otpHash));
+  assert.ok(outbox.length === 1 && outbox[0].email === email);
+  assert.ok(/^\d{6}$/.test(outbox[0].otp));
+  console.log('PASS registration stores hashes and sends one OTP without creating a user or JWT');
+
+  assert.strictEqual((await signup()).status, 429);
+  assert.strictEqual((await resend()).status, 429);
+  assert.strictEqual(outbox.length, 1);
+  console.log('PASS register and resend share the email cooldown');
+
+  for (let i = 1; i <= 5; i++) {
+    const wrong = await verify('000000');
+    assert.strictEqual(wrong.status, i === 5 ? 429 : 400);
+    assert.strictEqual((await pending()).attempts, i);
+  }
+  assert.strictEqual((await verify(outbox[0].otp)).status, 429);
+  assert.ok(!(await User.findOne({ email })));
+  console.log('PASS five incorrect codes block verification, even with the correct code');
+
+  await PendingSignup.updateOne({ email }, { $set: { resendAvailableAt: new Date(0) } });
+  assert.strictEqual((await resend()).status, 202);
+  const refreshed = await pending();
+  assert.strictEqual(refreshed.attempts, 0);
+  assert.ok(refreshed.expiresAt > first.expiresAt);
+  assert.ok(refreshed.otpHash !== first.otpHash);
+  assert.strictEqual(outbox.length, 2);
+  console.log('PASS resend replaces the OTP and resets expiry and attempts');
+
+  await PendingSignup.updateOne({ email }, { $set: { expiresAt: new Date(0) } });
+  assert.strictEqual((await verify(outbox[1].otp)).status, 400);
+  assert.ok(!(await User.findOne({ email })));
+  console.log('PASS expired OTP rejected before TTL cleanup');
+
+  await PendingSignup.updateOne({ email }, { $set: { expiresAt: refreshed.expiresAt } });
+  const verified = await verify(outbox[1].otp);
+  assert.strictEqual(verified.status, 201);
+  assert.ok(verified.body.token);
+  assert.strictEqual(verified.body.user.email, email);
+  assert.strictEqual(verified.body.user.passwordHash, undefined);
+  assert.ok(!(await pending()));
+  assert.strictEqual((await verify(outbox[1].otp)).status, 400);
+  console.log('PASS verified signup creates user, returns JWT and consumes the code once');
 
   const dup = await req('/api/auth/register', {
     method: 'POST',
@@ -358,21 +453,42 @@ async function main() {
   if (testUri) {
     console.log('[MODE: test MongoDB]');
     await connectDB(testUri);
-    await User.syncIndexes();
+    await Promise.all([User.syncIndexes(), PendingSignup.syncIndexes()]);
   } else {
     console.log('[MODE: local in-memory User stub — TEST_MONGO_URI unset]');
     restoreStore = installInMemoryUserStore();
+    installPendingStore();
   }
+
+  const outbox = [];
+  const nativeFetch = global.fetch;
+  process.env.BREVO_API_KEY = 'test-only';
+  process.env.BREVO_SENDER_EMAIL = 'test@example.test';
+  process.env.BREVO_SENDER_NAME = 'BranchCV';
+  global.fetch = async (url, options) => {
+    if (String(url).startsWith('http://127.0.0.1:')) return nativeFetch(url, options);
+    assert.strictEqual(url, 'https://api.brevo.com/v3/smtp/email');
+    assert.strictEqual(options.method, 'POST');
+    assert.ok(options.headers['api-key'] === 'test-only');
+    const body = JSON.parse(options.body);
+    outbox.push({ email: body.to[0].email, otp: body.textContent.match(/\b\d{6}\b/)[0] });
+    return { ok: true };
+  };
 
   const server = app.listen(0);
   try {
     const port = server.address().port;
-    await runTests(`http://127.0.0.1:${port}`, createdEmails);
+    await runTests(`http://127.0.0.1:${port}`, createdEmails, outbox);
+    delete process.env.BREVO_API_KEY;
+    await assert.rejects(sendSignupOtp('test@example.test', '000000'), /not configured/);
+    console.log('PASS missing Brevo credentials fail without sending');
   } finally {
+    global.fetch = nativeFetch;
     server.close();
     if (restoreStore) restoreStore();
     if (testUri) {
       if (createdEmails.length) {
+        await PendingSignup.deleteMany({ email: { $in: createdEmails } });
         await User.deleteMany({ email: { $in: createdEmails } });
       }
       await disconnectDB();

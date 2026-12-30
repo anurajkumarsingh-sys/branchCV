@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const mongoose = require('mongoose');
 const { connectDB, disconnectDB } = require('../config/db');
 const User = require('../models/User');
+const { signAuthToken } = require('../controllers/authController');
 const ResumeRepo = require('../models/ResumeRepo');
 const Branch = require('../models/Branch');
 const Commit = require('../models/Commit');
@@ -238,19 +239,12 @@ async function main() {
   try {
     const tag = `${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
 
-    const owner = await req('/api/auth/register', {
-      method: 'POST',
-      body: { name: 'Ananya Verma', email: `ananya.${tag}@nit.edu`, password: 'Password@123' },
-    });
-    const tokenOwner = owner.body.token;
-    cleanup.userIds.push(owner.body.user._id);
-
-    const stranger = await req('/api/auth/register', {
-      method: 'POST',
-      body: { name: 'Stranger', email: `stranger.${tag}@nit.edu`, password: 'Password@123' },
-    });
-    const tokenStranger = stranger.body.token;
-    cleanup.userIds.push(stranger.body.user._id);
+    const owner = await User.create({ name: 'Ananya Verma', email: `ananya.${tag}@nit.edu` });
+    cleanup.userIds.push(owner._id);
+    const stranger = await User.create({ name: 'Stranger', email: `stranger.${tag}@nit.edu` });
+    cleanup.userIds.push(stranger._id);
+    const tokenOwner = signAuthToken(owner);
+    const tokenStranger = signAuthToken(stranger);
 
     const repoRes = await req('/api/repos', {
       method: 'POST',
@@ -516,7 +510,7 @@ async function main() {
       role: 'reviewer',
       expiresAt: new Date(Date.now() - 60_000),
       isRevoked: false,
-      createdBy: owner.body.user._id,
+      createdBy: owner._id,
     });
     const expiredGet = await req(`/api/share/${expiredShare.token}`);
     assert.strictEqual(expiredGet.status, 410);
